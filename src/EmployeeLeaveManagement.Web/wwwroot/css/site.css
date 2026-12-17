@@ -1,0 +1,38 @@
+body {
+    background: #f3f6fa;
+    color: #17273a;
+}
+
+.app-header {
+    background: #10233b;
+}
+
+.brand {
+    color: #f5f9ff;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.brand:hover,
+.brand:focus-visible {
+    color: #c8deff;
+}
+
+.login-panel {
+    max-width: 29rem;
+}
+
+.profile-panel {
+    max-width: 46rem;
+}
+
+.card {
+    border-color: #d7e1eb;
+}
+
+.btn-primary {
+    --bs-btn-bg: #174d86;
+    --bs-btn-border-color: #174d86;
+    --bs-btn-hover-bg: #103d6e;
+    --bs-btn-hover-border-color: #103d6e;
+}

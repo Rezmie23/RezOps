@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EmployeeLeaveManagement.Domain/EmployeeLeaveManagement.Domain.csproj" />
+    <Project Path="src/EmployeeLeaveManagement.Application/EmployeeLeaveManagement.Application.csproj" />
+    <Project Path="src/EmployeeLeaveManagement.Infrastructure/EmployeeLeaveManagement.Infrastructure.csproj" />
+    <Project Path="src/EmployeeLeaveManagement.Web/EmployeeLeaveManagement.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EmployeeLeaveManagement.IntegrationTests/EmployeeLeaveManagement.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

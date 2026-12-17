@@ -1,0 +1,32 @@
+@model EmployeeLeaveManagement.Application.Employees.EmployeeProfile
+@{
+    ViewData["Title"] = "My profile";
+}
+<section class="card profile-panel shadow-sm">
+    <div class="card-body p-4 p-sm-5">
+        <h1 class="h2 mb-4">My profile</h1>
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Name</dt>
+            <dd class="col-sm-8">@Model.FullName</dd>
+            <dt class="col-sm-4">Employee number</dt>
+            <dd class="col-sm-8">@Model.Number</dd>
+            <dt class="col-sm-4">Department</dt>
+            <dd class="col-sm-8">@Model.Department</dd>
+            <dt class="col-sm-4">Access</dt>
+            <dd class="col-sm-8">
+                @if (User.IsInRole(Roles.Employee))
+                {
+                    <span class="badge text-bg-secondary">Employee</span>
+                }
+                @if (User.IsInRole(Roles.Manager))
+                {
+                    <span class="badge text-bg-secondary">Manager</span>
+                }
+                @if (User.IsInRole(Roles.HrAdministrator))
+                {
+                    <span class="badge text-bg-secondary">HR Administrator</span>
+                }
+            </dd>
+        </dl>
+    </div>
+</section>

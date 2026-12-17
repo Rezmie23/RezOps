@@ -1,0 +1,29 @@
+@{
+    const string applicationName = "RezOps";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · @applicationName</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/bootstrap.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="app-header">
+        <nav class="container d-flex align-items-center justify-content-between gap-3 py-3" aria-label="Main navigation">
+            <a asp-controller="Workspace" asp-action="Home" class="brand text-decoration-none">@applicationName</a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">Sign out</button>
+                </form>
+            }
+        </nav>
+    </header>
+    <main class="container py-5">
+        @RenderBody()
+    </main>
+</body>
+</html>

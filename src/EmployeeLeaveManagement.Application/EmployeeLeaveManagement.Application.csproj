@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../EmployeeLeaveManagement.Domain/EmployeeLeaveManagement.Domain.csproj" />
+  </ItemGroup>
+</Project>

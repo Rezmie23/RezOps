@@ -1,0 +1,45 @@
+using EmployeeLeaveManagement.Application.Access;
+using EmployeeLeaveManagement.Infrastructure;
+using EmployeeLeaveManagement.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
+
+const string seedCommand = "--seed-development";
+var seedDevelopment = args.Contains(seedCommand, StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(argument => argument != seedCommand).ToArray());
+
+if (seedDevelopment && !builder.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException("Development accounts can only be seeded in the Development environment.");
+}
+
+builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("FlowERP")
+    ?? throw new InvalidOperationException("Configure the ConnectionStrings:FlowERP setting."));
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("Workforce", policy => policy.RequireRole(Roles.Employee, Roles.Manager, Roles.HrAdministrator));
+
+var app = builder.Build();
+
+if (seedDevelopment)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync();
+    Console.WriteLine("Development accounts and employee profiles are ready.");
+    return;
+}
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/error");
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapStaticAssets();
+app.MapControllers();
+app.Run();
+
+public partial class Program;
