@@ -17,7 +17,7 @@ public sealed class FoundationTests(SqlServerWebFixture fixture) : IClassFixture
         await using var scope = fixture.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<FlowDbContext>();
 
-        Assert.Single(await database.Database.GetAppliedMigrationsAsync());
+        Assert.Contains("20261217100527_InitialFoundation", await database.Database.GetAppliedMigrationsAsync());
         Assert.False(database.Database.HasPendingModelChanges());
         Assert.Equal("DEV", (await database.Departments.SingleAsync()).Code);
         Assert.Equal(3, await database.Employees.CountAsync());

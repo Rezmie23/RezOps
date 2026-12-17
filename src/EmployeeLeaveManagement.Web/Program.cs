@@ -1,4 +1,7 @@
+using System.Text.Json.Serialization;
 using EmployeeLeaveManagement.Application.Access;
+using EmployeeLeaveManagement.Application.Leave;
+using EmployeeLeaveManagement.Domain.Leave;
 using EmployeeLeaveManagement.Infrastructure;
 using EmployeeLeaveManagement.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +15,13 @@ if (seedDevelopment && !builder.Environment.IsDevelopment())
     throw new InvalidOperationException("Development accounts can only be seeded in the Development environment.");
 }
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()))
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<LeaveStatus>()));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<SubmitLeaveHandler>();
+builder.Services.AddScoped<CancelLeaveHandler>();
+builder.Services.AddOpenApi("v1", options =>
+    options.ShouldInclude = description => description.RelativePath?.StartsWith("api/leave/", StringComparison.Ordinal) == true);
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("FlowERP")
     ?? throw new InvalidOperationException("Configure the ConnectionStrings:FlowERP setting."));
 builder.Services.AddAuthorizationBuilder()
@@ -28,7 +37,11 @@ if (seedDevelopment)
     return;
 }
 
-if (!app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+else
 {
     app.UseExceptionHandler("/error");
     app.UseHsts();

@@ -1,0 +1,52 @@
+@using EmployeeLeaveManagement.Web.Features.Leave
+@using EmployeeLeaveManagement.Domain.Leave
+@model NewLeaveModel
+@{
+    ViewData["Title"] = "Apply for leave";
+}
+<a asp-action="Index" class="d-inline-block mb-3">Back to my leave</a>
+<section class="card profile-panel shadow-sm">
+    <div class="card-body p-4">
+        <h1 class="h2 mb-4">Apply for leave</h1>
+        @if (Model.Types.Count == 0)
+        {
+            <p class="mb-0">No leave types are currently available.</p>
+        }
+        else
+        {
+            <form asp-action="New" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                <div class="mb-3">
+                    <label asp-for="Request.LeaveTypeId" class="form-label"></label>
+                    <select asp-for="Request.LeaveTypeId" class="form-select" required>
+                        <option value="">Select a leave type</option>
+                        @foreach (var type in Model.Types)
+                        {
+                            <option value="@type.Id">@type.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Request.LeaveTypeId" class="text-danger"></span>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm">
+                        <label asp-for="Request.StartDate" class="form-label"></label>
+                        <input asp-for="Request.StartDate" class="form-control" type="date" required />
+                        <span asp-validation-for="Request.StartDate" class="text-danger"></span>
+                    </div>
+                    <div class="col-sm">
+                        <label asp-for="Request.EndDate" class="form-label"></label>
+                        <input asp-for="Request.EndDate" class="form-control" type="date" required />
+                        <span asp-validation-for="Request.EndDate" class="text-danger"></span>
+                    </div>
+                </div>
+                <p class="form-text">Saturdays, Sundays, and configured public holidays do not count as leave days.</p>
+                <div class="mb-4">
+                    <label asp-for="Request.Reason" class="form-label"></label>
+                    <textarea asp-for="Request.Reason" rows="4" class="form-control" maxlength="@LeaveApplication.MaximumReasonLength" required></textarea>
+                    <span asp-validation-for="Request.Reason" class="text-danger"></span>
+                </div>
+                <button class="btn btn-primary" type="submit">Submit application</button>
+            </form>
+        }
+    </div>
+</section>

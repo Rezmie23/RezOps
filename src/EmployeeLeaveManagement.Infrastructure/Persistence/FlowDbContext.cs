@@ -1,3 +1,4 @@
+using EmployeeLeaveManagement.Domain.Leave;
 using EmployeeLeaveManagement.Domain.Organization;
 using EmployeeLeaveManagement.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -11,6 +12,10 @@ public sealed class FlowDbContext(DbContextOptions<FlowDbContext> options)
 {
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+    public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
+    public DbSet<LeaveApplication> LeaveApplications => Set<LeaveApplication>();
+    public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -1,7 +1,9 @@
 using EmployeeLeaveManagement.Application.Access;
 using EmployeeLeaveManagement.Application.Employees;
+using EmployeeLeaveManagement.Application.Leave;
 using EmployeeLeaveManagement.Infrastructure.Employees;
 using EmployeeLeaveManagement.Infrastructure.Identity;
+using EmployeeLeaveManagement.Infrastructure.Leave;
 using EmployeeLeaveManagement.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +32,9 @@ public static class DependencyInjection
         services.AddScoped<IGetMyProfileHandler, GetMyProfileHandler>();
         services.AddScoped<IAccountSession, AccountSession>();
         services.AddScoped<DevelopmentSeeder>();
+        services.AddScoped<SqlLeaveStore>();
+        services.AddScoped<ILeaveStore>(provider => provider.GetRequiredService<SqlLeaveStore>());
+        services.AddScoped<ILeaveQueries>(provider => provider.GetRequiredService<SqlLeaveStore>());
 
         return services;
     }

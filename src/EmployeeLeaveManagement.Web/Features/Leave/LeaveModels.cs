@@ -1,0 +1,38 @@
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using EmployeeLeaveManagement.Application.Leave;
+using EmployeeLeaveManagement.Domain.Leave;
+
+namespace EmployeeLeaveManagement.Web.Features.Leave;
+
+public sealed class LeaveInput
+{
+    [Display(Name = "Leave type"), Range(1, int.MaxValue, ErrorMessage = "Select a leave type.")]
+    public int LeaveTypeId { get; set; }
+
+    [Display(Name = "Start date"), Required]
+    public DateOnly? StartDate { get; set; }
+
+    [Display(Name = "End date"), Required]
+    public DateOnly? EndDate { get; set; }
+
+    [Required, StringLength(LeaveApplication.MaximumReasonLength)]
+    public string? Reason { get; set; }
+
+    public SubmitLeave ToCommand(Guid userId) => new(userId, LeaveTypeId,
+        StartDate.GetValueOrDefault(), EndDate.GetValueOrDefault(), Reason);
+}
+
+public sealed record LeaveIndexModel(int Year, IReadOnlyList<LeaveBalanceDto> Balances,
+    IReadOnlyList<LeaveSummaryDto> Applications);
+
+public sealed record NewLeaveModel(LeaveInput Request, IReadOnlyList<LeaveTypeDto> Types);
+
+internal static class LeavePresentation
+{
+    public static Guid UserId(this ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : Guid.Empty;
+
+    public static string Label(this LeaveStatus status) =>
+        status == LeaveStatus.PendingApproval ? "Pending Approval" : status.ToString();
+}

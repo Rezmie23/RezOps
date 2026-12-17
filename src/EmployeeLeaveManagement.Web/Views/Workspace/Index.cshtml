@@ -28,5 +28,9 @@
                 }
             </dd>
         </dl>
+        @if (User.IsInRole(Roles.Employee))
+        {
+            <a asp-controller="Leave" asp-action="Index" class="btn btn-primary mt-4">My leave</a>
+        }
     </div>
 </section>

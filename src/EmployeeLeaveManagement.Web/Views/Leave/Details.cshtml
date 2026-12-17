@@ -1,0 +1,32 @@
+@using EmployeeLeaveManagement.Domain.Leave
+@using EmployeeLeaveManagement.Web.Features.Leave
+@model EmployeeLeaveManagement.Application.Leave.LeaveDetailsDto
+@{
+    ViewData["Title"] = "Leave application";
+}
+<a asp-action="Index" class="d-inline-block mb-3">Back to my leave</a>
+<section class="card profile-panel shadow-sm">
+    <div class="card-body p-4">
+        <h1 class="h2">Leave application</h1>
+        <p class="text-break text-body-secondary">@Model.Reference</p>
+        @if (TempData["LeaveError"] is string error)
+        {
+            <p class="alert alert-danger" role="alert">@error</p>
+        }
+        <dl class="row">
+            <dt class="col-sm-4">Status</dt><dd class="col-sm-8">@Model.Status.Label()</dd>
+            <dt class="col-sm-4">Leave type</dt><dd class="col-sm-8">@Model.LeaveType</dd>
+            <dt class="col-sm-4">Dates</dt><dd class="col-sm-8">@Model.StartDate.ToString("dd MMM yyyy") &ndash; @Model.EndDate.ToString("dd MMM yyyy")</dd>
+            <dt class="col-sm-4">Working days</dt><dd class="col-sm-8">@Model.Days</dd>
+            <dt class="col-sm-4">Submitted</dt><dd class="col-sm-8">@Model.SubmittedAt.ToString("dd MMM yyyy, HH:mm 'UTC'")</dd>
+            <dt class="col-sm-4">Last updated</dt><dd class="col-sm-8">@Model.UpdatedAt.ToString("dd MMM yyyy, HH:mm 'UTC'")</dd>
+            <dt class="col-sm-4">Reason</dt><dd class="col-sm-8 text-break" style="white-space: pre-wrap">@Model.Reason</dd>
+        </dl>
+        @if (Model.Status == LeaveStatus.PendingApproval)
+        {
+            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                <button class="btn btn-outline-danger" type="submit">Cancel application</button>
+            </form>
+        }
+    </div>
+</section>

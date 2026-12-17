@@ -1,0 +1,66 @@
+@using EmployeeLeaveManagement.Web.Features.Leave
+@model LeaveIndexModel
+@{
+    ViewData["Title"] = "My leave";
+}
+<div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-4">
+    <h1 class="h2 mb-0">My leave</h1>
+    <a asp-action="New" class="btn btn-primary">Apply for leave</a>
+</div>
+
+<section class="card shadow-sm mb-4" aria-labelledby="balances-heading">
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
+            <h2 id="balances-heading" class="h4 mb-0">Leave balances</h2>
+            <form asp-action="Index" method="get" class="d-flex align-items-center gap-2">
+                <label for="balance-year" class="form-label mb-0">Year</label>
+                <input id="balance-year" name="year" class="form-control" type="number" value="@Model.Year" min="1" max="9999" required />
+                <button type="submit" class="btn btn-outline-secondary">View</button>
+            </form>
+        </div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th scope="col">Leave type</th><th scope="col">Entitlement</th><th scope="col">Used</th><th scope="col">Remaining</th><th scope="col">Pending</th><th scope="col">Available</th></tr></thead>
+                <tbody>
+                @foreach (var balance in Model.Balances)
+                {
+                    <tr>
+                        <th scope="row">@balance.LeaveType @if (!balance.IsActive) { <span class="small text-body-secondary">(inactive)</span> }</th>
+                        <td>@balance.Entitlement</td><td>@balance.UsedDays</td><td>@balance.RemainingDays</td>
+                        <td>@balance.PendingDays</td><td>@balance.AvailableDays</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<section class="card shadow-sm" aria-labelledby="history-heading">
+    <div class="card-body">
+        <h2 id="history-heading" class="h4 mb-3">Application history</h2>
+        @if (Model.Applications.Count == 0)
+        {
+            <p class="mb-0">You have no leave applications yet.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead><tr><th scope="col">Reference</th><th scope="col">Leave type</th><th scope="col">Dates</th><th scope="col">Working days</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                    @foreach (var application in Model.Applications)
+                    {
+                        <tr>
+                            <th scope="row"><a asp-action="Details" asp-route-id="@application.Id">@application.Reference</a></th>
+                            <td>@application.LeaveType</td>
+                            <td>@application.StartDate.ToString("dd MMM yyyy") &ndash; @application.EndDate.ToString("dd MMM yyyy")</td>
+                            <td>@application.Days</td><td>@application.Status.Label()</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>

@@ -22,6 +22,170 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveAllocation", b =>
+                {
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("int");
+
+                    b.HasKey("ApplicationId", "Year");
+
+                    b.ToTable("LeaveAllocations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveAllocations_Days", "[Days] > 0");
+
+                            t.HasCheckConstraint("CK_LeaveAllocations_Year", "[Year] BETWEEN 1 AND 9999");
+                        });
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("LeaveTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("nvarchar(35)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaveTypeId");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("EmployeeId", "SubmittedAt");
+
+                    b.HasIndex("EmployeeId", "Status", "StartDate");
+
+                    b.ToTable("LeaveApplications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveApplications_Dates", "[StartDate] <= [EndDate]");
+
+                            t.HasCheckConstraint("CK_LeaveApplications_Days", "[Days] > 0");
+
+                            t.HasCheckConstraint("CK_LeaveApplications_Status", "[Status] IN (1, 2, 3, 4)");
+                        });
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveBalance", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("LeaveTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Entitlement")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsedDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("EmployeeId", "LeaveTypeId", "Year");
+
+                    b.HasIndex("LeaveTypeId");
+
+                    b.ToTable("LeaveBalances", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveBalances_Amounts", "[Entitlement] >= 0 AND [UsedDays] BETWEEN 0 AND [Entitlement]");
+
+                            t.HasCheckConstraint("CK_LeaveBalances_Year", "[Year] BETWEEN 1 AND 9999");
+                        });
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("DefaultAnnualEntitlement")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("LeaveTypes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveTypes_Entitlement", "[DefaultAnnualEntitlement] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.PublicHoliday", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Date");
+
+                    b.ToTable("PublicHolidays", (string)null);
+                });
+
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Organization.Department", b =>
                 {
                     b.Property<Guid>("Id")
@@ -278,6 +442,47 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveAllocation", b =>
+                {
+                    b.HasOne("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", null)
+                        .WithMany("Allocations")
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", b =>
+                {
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EmployeeLeaveManagement.Domain.Leave.LeaveType", "LeaveType")
+                        .WithMany()
+                        .HasForeignKey("LeaveTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LeaveType");
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveBalance", b =>
+                {
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EmployeeLeaveManagement.Domain.Leave.LeaveType", null)
+                        .WithMany()
+                        .HasForeignKey("LeaveTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Organization.Employee", b =>
                 {
                     b.HasOne("EmployeeLeaveManagement.Domain.Organization.Department", "Department")
@@ -344,6 +549,11 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 #pragma warning restore 612, 618
         }

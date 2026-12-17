@@ -55,13 +55,50 @@ The existing `FlowERP` database, `ConnectionStrings:FlowERP` key, User Secrets I
 
 The renamed solution built with zero warnings and errors, and all six xUnit integration cases passed. EF Core found the original applied migration and reported no pending model changes. The existing LocalDB database and its account, employee, and department records matched the pre-rename baseline. The renamed web project loaded the original User Secrets and signed in successfully with each of the three existing role accounts.
 
+## Phase 2 · Employee leave
+
+The module follows the existing layers. Domain calculates working days and enforces balance and application invariants. Application contains separate submit and cancel commands plus query contracts. Infrastructure implements the contracts in the existing EF Core DbContext. The Razor MVC and REST controllers share the command handlers and return purpose-built models.
+
+| Table | Purpose |
+| --- | --- |
+| `LeaveTypes` | Editable catalog with an active flag and default annual entitlement |
+| `LeaveBalances` | Entitlement and used days keyed by employee, leave type, and year |
+| `LeaveApplications` | Application reference, employee, leave type, dates, reason, status, and UTC timestamps |
+| `LeaveAllocations` | Working days reserved by each application for each calendar year |
+| `PublicHolidays` | Organization-wide excluded dates with a unique date key |
+
+Apply migration `20261217120843_AddLeaveManagement` using the EF commands above. The migration adds the leave tables, indexes, and integrity constraints and inserts the four default catalog rows. It preserves the Identity and organization tables. The catalog rows are inserted by the migration so application data stays editable without EF model seeding. Back up deployed databases before schema changes according to the deployment process.
+
+The Employee role grants access to the employee leave area. Every personal query and command resolves the employee through the signed-in Identity user, and a foreign application ID returns 404. Manager and HR Administrator accounts retain workspace access. Cookie-authenticated MVC and API writes require antiforgery tokens.
+
+Remaining days are entitlement minus used days. Available days are remaining days minus pending allocations. The first successful submission for an employee, type, and year snapshots the then-current catalog default unless an employee balance already exists. Balances without a stored row show the current default. Cancellation retains history and releases its pending days. Only pending requests can be cancelled. Requests that overlap pending or approved date ranges are rejected, even across leave types. Existing allocations retain their working-day counts if the holiday calendar is later edited.
+
+Submission and cancellation share a transaction-owned SQL Server application lock per employee. This serializes overlap checks, allowance checks, and writes even when requests arrive on different application instances. The transaction commits the balance snapshots, application, and yearly allocations together. Phase 3 should use the same employee lock when changing a pending request and transfer its recorded allocations to used days only on final approval.
+
+### Configure development leave rules
+
+Maintain catalog availability and default entitlements in `dbo.LeaveTypes` until the HR administration screens exist. Existing balance rows take precedence over catalog defaults. Maintain the organization-wide calendar in `dbo.PublicHolidays`, using one row per date. For example, these statements set a sample Emergency Leave default and add a sample holiday in the development database.
+
+```sql
+UPDATE dbo.LeaveTypes SET DefaultAnnualEntitlement = 5 WHERE Code = N'EMERGENCY';
+INSERT INTO dbo.PublicHolidays ([Date], [Name]) VALUES ('2030-01-01', N'Sample public holiday');
+```
+
+The holiday calendar starts empty. Configure the dates relevant to the organization. When adjusting a stored employee entitlement through controlled database maintenance, ensure it covers days already used and reserved. Manager review, HR review, and employee and leave administration screens are scheduled for later phases. See [README.md](README.md) for the endpoint list and manual employee workflow.
+
+### Phase 2 verification
+
+- Debug and Release builds completed with zero warnings and errors. All 19 automated cases passed in both configurations, including the six Phase 1 regression cases.
+- The additive migration applied to the existing LocalDB database. The pre-migration database, account, employee, and department identifiers still matched afterward. EF Core reported no pending model changes.
+- Using the original development credentials, the Employee profile opened the leave area and completed submission, overlap rejection, history, and cancellation through Razor MVC. The cancelled verification application remains in development history. Its reservation was released and used days stayed unchanged.
+- The Manager and HR Administrator profiles still loaded, and both roles received HTTP 403 from the employee leave API. The development OpenAPI document included the leave routes.
+
 ## Remaining phases
 
-2. Employee administration, leave types, balances, and applications.
 3. Configurable approval routing and approval tasks.
 4. Email templates, notifications, and audit history.
 5. Outbox processing and mock ERP/SAP integration.
-6. Dashboards and administration interfaces.
+6. Dashboards and employee, leave type, entitlement, and holiday administration interfaces.
 7. Full workflow test coverage, debugging, documentation, and final verification.
 
-REST endpoints and Swagger will be introduced with business workflows. Each subsequent phase awaits an explicit instruction.
+Phase 2 exposes the REST API and a development OpenAPI document. Each subsequent phase awaits an explicit instruction.
