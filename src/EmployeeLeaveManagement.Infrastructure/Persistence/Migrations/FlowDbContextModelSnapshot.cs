@@ -22,6 +22,72 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.ApprovalRoute", b =>
+                {
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("HrId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ManagerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DepartmentId");
+
+                    b.HasIndex("HrId");
+
+                    b.HasIndex("ManagerId");
+
+                    b.ToTable("ApprovalRoutes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ApprovalRoutes_DistinctApprovers", "[ManagerId] <> [HrId]");
+                        });
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.ApprovalTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssigneeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("EnabledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId", "Stage")
+                        .IsUnique();
+
+                    b.HasIndex("AssigneeId", "Status", "EnabledAt");
+
+                    b.ToTable("ApprovalTasks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ApprovalTasks_Stage", "[Stage] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ApprovalTasks_Status", "[Status] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveAllocation", b =>
                 {
                     b.Property<Guid>("ApplicationId")
@@ -442,6 +508,44 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.ApprovalRoute", b =>
+                {
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Department", null)
+                        .WithOne()
+                        .HasForeignKey("EmployeeLeaveManagement.Domain.Leave.ApprovalRoute", "DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("HrId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.ApprovalTask", b =>
+                {
+                    b.HasOne("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", "Application")
+                        .WithMany("ApprovalTasks")
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Application");
+                });
+
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveAllocation", b =>
                 {
                     b.HasOne("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", null)
@@ -453,7 +557,7 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", b =>
                 {
-                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", null)
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", "Employee")
                         .WithMany()
                         .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -464,6 +568,8 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                         .HasForeignKey("LeaveTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Employee");
 
                     b.Navigation("LeaveType");
                 });
@@ -554,6 +660,8 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", b =>
                 {
                     b.Navigation("Allocations");
+
+                    b.Navigation("ApprovalTasks");
                 });
 #pragma warning restore 612, 618
         }

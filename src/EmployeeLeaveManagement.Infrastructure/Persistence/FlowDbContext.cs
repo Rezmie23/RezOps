@@ -16,6 +16,8 @@ public sealed class FlowDbContext(DbContextOptions<FlowDbContext> options)
     public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
     public DbSet<LeaveApplication> LeaveApplications => Set<LeaveApplication>();
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
+    public DbSet<ApprovalRoute> ApprovalRoutes => Set<ApprovalRoute>();
+    public DbSet<ApprovalTask> ApprovalTasks => Set<ApprovalTask>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

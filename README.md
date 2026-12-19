@@ -1,12 +1,12 @@
 # RezOps
 
-RezOps is an ERP-style application built as a modular monolith on ASP.NET Core 10. Employees can check leave availability, submit and cancel pending applications, and review application history through Razor MVC or the REST API. The solution is `RezOps.slnx`.
+RezOps is an ERP-style application built as a modular monolith on ASP.NET Core 10. Employees can check leave availability, submit and cancel pending applications, and review application history through Razor MVC or the REST API. Managers and HR Administrators review assigned requests through their approval queues. The solution is `RezOps.slnx`.
 
 ## Run locally
 
 Use a [.NET 10 SDK](https://learn.microsoft.com/dotnet/core/install/windows), Windows PowerShell, and SQL Server LocalDB. Use an integrated Windows account with permission to create the development database. The default is the existing `FlowERP` database on `(localdb)\MSSQLLocalDB`. The database name and its connection setting retain their Phase 1 names for compatibility.
 
-Run these commands from the repository root to restore dependencies and apply pending migrations. Phase 2 adds five leave tables and seeds the leave catalog. Existing Identity, employee, and department records stay in the same database.
+Run these commands from the repository root to restore dependencies and apply pending migrations. Phase 2 adds the leave tables and catalog. Phase 3 adds approval routes and tasks. Existing Identity, employee, and department records stay in the same database.
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
@@ -42,7 +42,20 @@ Open [RezOps on localhost](http://localhost:5280) and sign in with any seeded ac
 2. Choose **Apply for leave**. Select Annual Leave, enter a weekday with no configured holiday as both dates, and enter a reason. Submit the form and confirm that the details show **Pending Approval** and one working day.
 3. Return to **My leave**. Select the application year if needed. Pending days increase and available days decrease by one. Used days stay the same.
 4. Try a second request for the same date and confirm that the form rejects the overlap. Open the original application and choose **Cancel application**. Its history remains visible and the reserved day becomes available again.
-5. Sign out and sign in as the Manager or HR Administrator. Their profiles remain available. The employee leave area requires the Employee role.
+5. Leave a fresh request pending to continue with the approval walkthrough below. The employee leave area requires the Employee role.
+
+## Try the approval workflow with all three roles
+
+Use the same local database throughout. If you already have the manual test instance on port 5281, use its existing accounts and encrypted credential file. On a fresh development database, the seed command adds the Development department route and its three accounts.
+
+1. **Employee** (`employee@flowerp.example`). Submit one day of Annual Leave on an unused weekday and write down the reference. Details show Manager review awaiting a decision. Pending days increase by one and used days stay the same.
+2. **HR Administrator** (`hr@flowerp.example`). Open **Approval queue** before Manager approval and verify that the new reference is absent. **Approval routing** shows the Manager and HR reviewer assigned to each department.
+3. **Manager** (`manager@flowerp.example`). Open **Approval queue**, select the reference, and choose **Approve**. The task leaves the Manager queue.
+4. **Employee**. Reopen the application. Manager review is approved and HR review awaits a decision. Used days stay the same.
+5. **HR Administrator**. Open the same reference from **Approval queue** and choose **Approve**. Return as Employee and verify the **Approved** status. Pending decreases by one and used increases by one. Available stays at its post-submission value.
+6. **Rejection check**. Submit a different date and reject it as Manager or, after Manager approval, as HR. The employee sees **Rejected** and the reserved day is available again. A decision note is visible on the employee's application.
+
+HR can update **Approval routing** for any department. Changes apply to new applications and existing pending applications that have no assigned steps. Already-assigned tasks keep their original reviewers.
 
 The initial configurable entitlements are Annual 14, Medical 14, Emergency 5, and Unpaid 30 working days per calendar year. These are development defaults. Dates are inclusive. Saturdays, Sundays, and dates in the public holiday table are excluded. Requests across calendar years reserve days against each year's balance. See [DEVELOPMENT.md](DEVELOPMENT.md) for calendar and entitlement configuration.
 

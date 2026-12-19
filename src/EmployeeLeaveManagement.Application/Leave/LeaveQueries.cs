@@ -16,7 +16,7 @@ public sealed record LeaveSummaryDto(Guid Id, string Reference, string LeaveType
 
 public sealed record LeaveDetailsDto(Guid Id, string Reference, string LeaveType, DateOnly StartDate,
     DateOnly EndDate, int Days, string Reason, LeaveStatus Status, DateTimeOffset SubmittedAt,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, IReadOnlyList<ApprovalProgress> ApprovalProgress);
 
 public interface ILeaveQueries
 {

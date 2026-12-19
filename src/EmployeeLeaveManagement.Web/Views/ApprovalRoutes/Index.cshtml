@@ -1,0 +1,46 @@
+@model EmployeeLeaveManagement.Application.Leave.ApprovalRouteOptions
+@{
+    ViewData["Title"] = "Approval routing";
+}
+<h1 class="h2 mb-3">Approval routing</h1>
+<p>Assign a Manager and an HR Administrator for each department. Existing assigned tasks retain their reviewers.</p>
+@if (TempData["RouteMessage"] is string message)
+{
+    <p class="alert alert-success" role="status">@message</p>
+}
+@if (ViewData["RouteError"] is string error)
+{
+    <p class="alert alert-danger" role="alert">@error</p>
+}
+@foreach (var department in Model.Departments)
+{
+    <section class="card profile-panel shadow-sm mb-3">
+        <div class="card-body">
+            <h2 class="h5">@department.Name</h2>
+            <form asp-action="Save" method="post">
+                <input type="hidden" name="departmentId" value="@department.Id" />
+                <div class="mb-3">
+                    <label for="manager-@department.Id" class="form-label">Manager reviewer</label>
+                    <select id="manager-@department.Id" name="managerId" class="form-select" required>
+                        <option value="">Select a Manager</option>
+                        @foreach (var manager in Model.Managers)
+                        {
+                            <option value="@manager.Id" selected="@(manager.Id == department.ManagerId)">@manager.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="hr-@department.Id" class="form-label">HR reviewer</label>
+                    <select id="hr-@department.Id" name="hrId" class="form-select" required>
+                        <option value="">Select an HR Administrator</option>
+                        @foreach (var hr in Model.HrAdministrators)
+                        {
+                            <option value="@hr.Id" selected="@(hr.Id == department.HrId)">@hr.Name</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save route</button>
+            </form>
+        </div>
+    </section>
+}

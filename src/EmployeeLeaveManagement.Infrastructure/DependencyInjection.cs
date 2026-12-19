@@ -35,6 +35,9 @@ public static class DependencyInjection
         services.AddScoped<SqlLeaveStore>();
         services.AddScoped<ILeaveStore>(provider => provider.GetRequiredService<SqlLeaveStore>());
         services.AddScoped<ILeaveQueries>(provider => provider.GetRequiredService<SqlLeaveStore>());
+        services.AddScoped<IApprovalStore>(provider => provider.GetRequiredService<SqlLeaveStore>());
+        services.AddScoped<IApprovalQueries>(provider => provider.GetRequiredService<SqlLeaveStore>());
+        services.AddScoped<IApprovalRoutes>(provider => provider.GetRequiredService<SqlLeaveStore>());
 
         return services;
     }

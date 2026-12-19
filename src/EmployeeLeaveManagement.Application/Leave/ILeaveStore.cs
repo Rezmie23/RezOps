@@ -7,6 +7,7 @@ public interface ILeaveStore
     Task<LeaveResult> ExecuteForEmployeeAsync(Guid userId, Func<Guid, CancellationToken, Task<LeaveResult>> command,
         CancellationToken cancellationToken);
     Task<LeaveType?> FindTypeAsync(int id, CancellationToken cancellationToken);
+    Task<ApprovalRoute?> FindRouteAsync(Guid employeeId, CancellationToken cancellationToken);
     Task<bool> HasOverlapAsync(Guid employeeId, DateOnly start, DateOnly end, CancellationToken cancellationToken);
     Task<IReadOnlySet<DateOnly>> GetHolidaysAsync(DateOnly start, DateOnly end, CancellationToken cancellationToken);
     Task<IReadOnlyDictionary<int, LeaveBalance>> GetBalancesAsync(Guid employeeId, int leaveTypeId,

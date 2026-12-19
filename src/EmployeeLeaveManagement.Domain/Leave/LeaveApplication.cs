@@ -1,3 +1,5 @@
+using EmployeeLeaveManagement.Domain.Organization;
+
 namespace EmployeeLeaveManagement.Domain.Leave;
 
 public enum LeaveStatus
@@ -13,6 +15,7 @@ public sealed class LeaveApplication
     public const int MaximumReasonLength = 1000;
 
     private readonly List<LeaveAllocation> allocations = [];
+    private readonly List<ApprovalTask> approvalTasks = [];
     private LeaveApplication() { }
 
     public LeaveApplication(Guid employeeId, int leaveTypeId, DateOnly startDate, DateOnly endDate,
@@ -45,6 +48,7 @@ public sealed class LeaveApplication
     public Guid Id { get; private set; }
     public string Reference { get; private set; } = null!;
     public Guid EmployeeId { get; private set; }
+    public Employee Employee { get; private set; } = null!;
     public int LeaveTypeId { get; private set; }
     public LeaveType LeaveType { get; private set; } = null!;
     public DateOnly StartDate { get; private set; }
@@ -56,6 +60,48 @@ public sealed class LeaveApplication
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
     public IReadOnlyCollection<LeaveAllocation> Allocations => allocations;
+    public IReadOnlyCollection<ApprovalTask> ApprovalTasks => approvalTasks;
+
+    public bool TryStartApproval(ApprovalRoute route, DateTimeOffset now)
+    {
+        if (Status != LeaveStatus.PendingApproval || approvalTasks.Count != 0
+            || EmployeeId == route.ManagerId || EmployeeId == route.HrId)
+        {
+            return false;
+        }
+
+        approvalTasks.Add(new ApprovalTask(Id, route.ManagerId, ApprovalStage.Manager, now));
+        approvalTasks.Add(new ApprovalTask(Id, route.HrId, ApprovalStage.Hr, null));
+        return true;
+    }
+
+    public bool TryDecide(Guid taskId, bool approved, string? note, DateTimeOffset now)
+    {
+        var task = approvalTasks.SingleOrDefault(item => item.Id == taskId);
+        if (Status != LeaveStatus.PendingApproval || task?.Status != ApprovalTaskStatus.Pending)
+        {
+            return false;
+        }
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(note?.Length ?? 0, ApprovalTask.MaximumNoteLength);
+        task.Decide(approved, note, now);
+        UpdatedAt = now;
+        if (!approved)
+        {
+            Status = LeaveStatus.Rejected;
+            CloseOutstandingTasks(now);
+        }
+        else if (task.Stage == ApprovalStage.Manager)
+        {
+            approvalTasks.Single(item => item.Stage == ApprovalStage.Hr).Activate(now);
+        }
+        else
+        {
+            Status = LeaveStatus.Approved;
+        }
+
+        return true;
+    }
 
     public bool TryCancel(DateTimeOffset cancelledAt)
     {
@@ -66,7 +112,16 @@ public sealed class LeaveApplication
 
         Status = LeaveStatus.Cancelled;
         UpdatedAt = cancelledAt;
+        CloseOutstandingTasks(cancelledAt);
         return true;
+    }
+
+    private void CloseOutstandingTasks(DateTimeOffset now)
+    {
+        foreach (var task in approvalTasks.Where(task => task.Status is ApprovalTaskStatus.Pending or ApprovalTaskStatus.Waiting))
+        {
+            task.Close(now);
+        }
     }
 }
 

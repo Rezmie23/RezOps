@@ -62,13 +62,21 @@ public sealed class SubmitLeaveHandler(ILeaveStore store, TimeProvider clock)
             }
         }
 
+        var route = await store.FindRouteAsync(employeeId, cancellationToken);
+        var now = clock.GetUtcNow();
+        var application = new LeaveApplication(employeeId, type.Id, command.StartDate, command.EndDate,
+            reason, daysByYear, now);
+        if (route is null || !application.TryStartApproval(route, now))
+        {
+            return LeaveResult.Failure(LeaveError.Conflict,
+                "Your department needs a valid approval route. Contact HR before submitting.");
+        }
+
         foreach (var year in daysByYear.Keys.Where(year => !balances.ContainsKey(year)))
         {
             store.AddBalance(new LeaveBalance(employeeId, type.Id, year, type.DefaultAnnualEntitlement));
         }
 
-        var application = new LeaveApplication(employeeId, type.Id, command.StartDate, command.EndDate,
-            reason, daysByYear, clock.GetUtcNow());
         store.AddApplication(application);
         return LeaveResult.Success(application.Id);
     }

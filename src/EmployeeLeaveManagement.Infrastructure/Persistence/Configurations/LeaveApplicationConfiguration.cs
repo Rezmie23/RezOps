@@ -1,5 +1,4 @@
 using EmployeeLeaveManagement.Domain.Leave;
-using EmployeeLeaveManagement.Domain.Organization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -20,12 +19,16 @@ internal sealed class LeaveApplicationConfiguration : IEntityTypeConfiguration<L
         builder.HasIndex(application => application.Reference).IsUnique();
         builder.HasIndex(application => new { application.EmployeeId, application.Status, application.StartDate });
         builder.HasIndex(application => new { application.EmployeeId, application.SubmittedAt });
-        builder.HasOne<Employee>().WithMany().HasForeignKey(application => application.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(application => application.Employee).WithMany()
+            .HasForeignKey(application => application.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(application => application.LeaveType).WithMany()
             .HasForeignKey(application => application.LeaveTypeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(application => application.Allocations).WithOne()
             .HasForeignKey(allocation => allocation.ApplicationId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(application => application.Allocations).HasField("allocations");
+        builder.HasMany(application => application.ApprovalTasks).WithOne(task => task.Application)
+            .HasForeignKey(task => task.ApplicationId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(application => application.ApprovalTasks).HasField("approvalTasks");
     }
 }
 

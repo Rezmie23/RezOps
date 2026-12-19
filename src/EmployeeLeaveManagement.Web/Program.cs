@@ -16,10 +16,17 @@ if (seedDevelopment && !builder.Environment.IsDevelopment())
 }
 
 builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()))
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<LeaveStatus>()));
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<LeaveStatus>());
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<ApprovalStage>());
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<ApprovalTaskStatus>());
+    });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SubmitLeaveHandler>();
 builder.Services.AddScoped<CancelLeaveHandler>();
+builder.Services.AddScoped<DecideApprovalHandler>();
+builder.Services.AddScoped<ConfigureApprovalRouteHandler>();
 builder.Services.AddOpenApi("v1", options =>
     options.ShouldInclude = description => description.RelativePath?.StartsWith("api/leave/", StringComparison.Ordinal) == true);
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("FlowERP")

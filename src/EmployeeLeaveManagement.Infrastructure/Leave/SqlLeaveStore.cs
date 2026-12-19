@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeLeaveManagement.Infrastructure.Leave;
 
-internal sealed class SqlLeaveStore(FlowDbContext database) : ILeaveStore, ILeaveQueries
+internal sealed partial class SqlLeaveStore(FlowDbContext database)
+    : ILeaveStore, ILeaveQueries, IApprovalStore, IApprovalQueries, IApprovalRoutes
 {
     public async Task<LeaveResult> ExecuteForEmployeeAsync(Guid userId,
         Func<Guid, CancellationToken, Task<LeaveResult>> command, CancellationToken cancellationToken)
@@ -17,34 +18,44 @@ internal sealed class SqlLeaveStore(FlowDbContext database) : ILeaveStore, ILeav
             return LeaveResult.Failure(LeaveError.NotFound, "Employee profile was not found.");
         }
 
+        return await ExecuteLockedAsync(EmployeeLock(employeeId.Value),
+            token => command(employeeId.Value, token), cancellationToken);
+    }
+
+    private async Task<LeaveResult> ExecuteLockedAsync(string resource, Func<CancellationToken, Task<LeaveResult>> command,
+        CancellationToken cancellationToken)
+    {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
         // Serialize overlap and allowance checks with writes for this employee across app instances.
-        var resource = $"EmployeeLeave:{employeeId.Value:N}";
         try
         {
-            await database.Database.ExecuteSqlInterpolatedAsync($"""
-                DECLARE @result int;
-                EXEC @result = sys.sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive',
-                    @LockOwner = 'Transaction', @LockTimeout = 10000;
-                IF @result IN (-1, -3) THROW 51001, 'Could not acquire employee leave lock.', 1;
-                IF @result < 0 THROW 51002, 'Employee leave lock failed.', 1;
-                """, cancellationToken);
+            await AcquireLockAsync(resource, cancellationToken);
+            var result = await command(cancellationToken);
+            if (result.Error is null)
+            {
+                await database.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return result;
         }
         catch (SqlException exception) when (exception.Number == 51001)
         {
             return LeaveResult.Failure(LeaveError.Conflict, "Another leave operation is in progress. Try again.");
         }
-
-        var result = await command(employeeId.Value, cancellationToken);
-        if (result.Error is null)
-        {
-            await database.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-
-        return result;
     }
+
+    private Task AcquireLockAsync(string resource, CancellationToken cancellationToken) =>
+        database.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @result int;
+            EXEC @result = sys.sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction', @LockTimeout = 10000;
+            IF @result IN (-1, -3) THROW 51001, 'Could not acquire employee leave lock.', 1;
+            IF @result < 0 THROW 51002, 'Employee leave lock failed.', 1;
+            """, cancellationToken);
+
+    private static string EmployeeLock(Guid id) => $"EmployeeLeave:{id:N}";
 
     public Task<LeaveType?> FindTypeAsync(int id, CancellationToken cancellationToken) =>
         database.LeaveTypes.AsNoTracking().SingleOrDefaultAsync(type => type.Id == id, cancellationToken);
@@ -61,7 +72,7 @@ internal sealed class SqlLeaveStore(FlowDbContext database) : ILeaveStore, ILeav
 
     public async Task<IReadOnlyDictionary<int, LeaveBalance>> GetBalancesAsync(Guid employeeId, int leaveTypeId,
         int startYear, int endYear, CancellationToken cancellationToken) =>
-        await database.LeaveBalances.AsNoTracking()
+        await database.LeaveBalances
             .Where(balance => balance.EmployeeId == employeeId && balance.LeaveTypeId == leaveTypeId
                 && balance.Year >= startYear && balance.Year <= endYear)
             .ToDictionaryAsync(balance => balance.Year, cancellationToken);
@@ -76,7 +87,8 @@ internal sealed class SqlLeaveStore(FlowDbContext database) : ILeaveStore, ILeav
             .ToDictionaryAsync(year => year.Year, year => year.Days, cancellationToken);
 
     public Task<LeaveApplication?> FindApplicationAsync(Guid employeeId, Guid id, CancellationToken cancellationToken) =>
-        database.LeaveApplications.SingleOrDefaultAsync(application => application.EmployeeId == employeeId
+        database.LeaveApplications.Include(application => application.ApprovalTasks)
+            .SingleOrDefaultAsync(application => application.EmployeeId == employeeId
             && application.Id == id, cancellationToken);
 
     public void AddBalance(LeaveBalance balance) => database.LeaveBalances.Add(balance);
@@ -133,7 +145,9 @@ internal sealed class SqlLeaveStore(FlowDbContext database) : ILeaveStore, ILeav
             database.Employees.Any(employee => employee.UserId == userId && employee.Id == application.EmployeeId))
             .Select(application => new LeaveDetailsDto(application.Id, application.Reference, application.LeaveType.Name,
                 application.StartDate, application.EndDate, application.Days, application.Reason, application.Status,
-                application.SubmittedAt, application.CreatedAt, application.UpdatedAt))
+                application.SubmittedAt, application.CreatedAt, application.UpdatedAt,
+                application.ApprovalTasks.OrderBy(task => task.Stage)
+                    .Select(task => new ApprovalProgress(task.Stage, task.Status, task.CompletedAt, task.Note)).ToList()))
             .SingleOrDefaultAsync(cancellationToken);
 
     private Task<Guid?> FindEmployeeIdAsync(Guid userId, CancellationToken cancellationToken) =>

@@ -1,4 +1,5 @@
 using EmployeeLeaveManagement.Application.Access;
+using EmployeeLeaveManagement.Domain.Leave;
 using EmployeeLeaveManagement.Domain.Organization;
 using EmployeeLeaveManagement.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +33,7 @@ public sealed class DevelopmentSeeder(
             database.Departments.Add(department);
         }
 
+        var employees = new Dictionary<string, Guid>();
         foreach (var account in Accounts)
         {
             if (!await roles.RoleExistsAsync(account.Role))
@@ -58,10 +60,20 @@ public sealed class DevelopmentSeeder(
                 EnsureSucceeded(await users.AddToRoleAsync(user, account.Role), account.Email);
             }
 
-            if (!await database.Employees.AnyAsync(employee => employee.UserId == user.Id, cancellationToken))
+            var employee = await database.Employees.SingleOrDefaultAsync(entry => entry.UserId == user.Id, cancellationToken);
+            if (employee is null)
             {
-                database.Employees.Add(new Employee(user.Id, account.Number, account.FullName, department.Id));
+                employee = new Employee(user.Id, account.Number, account.FullName, department.Id);
+                database.Employees.Add(employee);
             }
+
+            employees.Add(account.Role, employee.Id);
+        }
+
+        if (!await database.ApprovalRoutes.AnyAsync(route => route.DepartmentId == department.Id, cancellationToken))
+        {
+            database.ApprovalRoutes.Add(new ApprovalRoute(department.Id, employees[Roles.Manager],
+                employees[Roles.HrAdministrator]));
         }
 
         await database.SaveChangesAsync(cancellationToken);

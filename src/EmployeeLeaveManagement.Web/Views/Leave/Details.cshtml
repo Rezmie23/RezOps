@@ -22,6 +22,27 @@
             <dt class="col-sm-4">Last updated</dt><dd class="col-sm-8">@Model.UpdatedAt.ToString("dd MMM yyyy, HH:mm 'UTC'")</dd>
             <dt class="col-sm-4">Reason</dt><dd class="col-sm-8 text-break" style="white-space: pre-wrap">@Model.Reason</dd>
         </dl>
+        <h2 class="h5">Approval progress</h2>
+        @if (Model.ApprovalProgress.Count == 0)
+        {
+            <p>Approval steps have not been assigned.</p>
+        }
+        else
+        {
+            <dl class="row">
+                @foreach (var stage in Model.ApprovalProgress)
+                {
+                    <dt class="col-sm-4">@stage.Stage.Label()</dt>
+                    <dd class="col-sm-8">
+                        @stage.Status.Label()
+                        @if (!string.IsNullOrEmpty(stage.Note))
+                        {
+                            <div class="text-break" style="white-space: pre-wrap">@stage.Note</div>
+                        }
+                    </dd>
+                }
+            </dl>
+        }
         @if (Model.Status == LeaveStatus.PendingApproval)
         {
             <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">

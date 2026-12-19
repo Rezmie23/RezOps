@@ -1,0 +1,42 @@
+@using EmployeeLeaveManagement.Application.Leave
+@using EmployeeLeaveManagement.Domain.Leave
+@using EmployeeLeaveManagement.Web.Features.Leave
+@model ApprovalDetails
+@{
+    ViewData["Title"] = "Review leave application";
+}
+<a asp-action="Index" class="d-inline-block mb-3">Back to approval queue</a>
+<section class="card profile-panel shadow-sm">
+    <div class="card-body p-4">
+        <h1 class="h2">Review leave application</h1>
+        <p class="text-break text-body-secondary">@Model.Item.Reference</p>
+        @if (ViewData["DecisionError"] is string error)
+        {
+            <p class="alert alert-danger" role="alert">@error</p>
+        }
+        <dl class="row">
+            <dt class="col-sm-4">Employee</dt><dd class="col-sm-8">@Model.Item.EmployeeName</dd>
+            <dt class="col-sm-4">Leave type</dt><dd class="col-sm-8">@Model.Item.LeaveType</dd>
+            <dt class="col-sm-4">Dates</dt><dd class="col-sm-8">@Model.Item.StartDate.ToString("dd MMM yyyy") &ndash; @Model.Item.EndDate.ToString("dd MMM yyyy")</dd>
+            <dt class="col-sm-4">Working days</dt><dd class="col-sm-8">@Model.Item.Days</dd>
+            <dt class="col-sm-4">Review stage</dt><dd class="col-sm-8">@Model.Item.Stage.Label()</dd>
+            <dt class="col-sm-4">Task status</dt><dd class="col-sm-8">@Model.Status</dd>
+            <dt class="col-sm-4">Reason</dt><dd class="col-sm-8 text-break" style="white-space: pre-wrap">@Model.Reason</dd>
+            @if (!string.IsNullOrEmpty(Model.Note))
+            {
+                <dt class="col-sm-4">Decision note</dt><dd class="col-sm-8 text-break">@Model.Note</dd>
+            }
+        </dl>
+        @if (Model.Status == ApprovalTaskStatus.Pending)
+        {
+            <form asp-action="Decide" asp-route-id="@Model.Item.Id" method="post">
+                <div class="mb-3">
+                    <label for="approval-note" class="form-label">Decision note (optional)</label>
+                    <textarea name="Note" id="approval-note" rows="3" maxlength="@ApprovalTask.MaximumNoteLength" class="form-control"></textarea>
+                </div>
+                <button name="Decision" value="approve" type="submit" class="btn btn-primary">Approve</button>
+                <button name="Decision" value="reject" type="submit" class="btn btn-outline-danger">Reject</button>
+            </form>
+        }
+    </div>
+</section>

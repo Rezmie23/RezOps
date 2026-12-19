@@ -22,4 +22,11 @@ public sealed class LeaveBalance
     public int Entitlement { get; private set; }
     public int UsedDays { get; private set; }
     public int RemainingDays => Entitlement - UsedDays;
+
+    public void UseDays(int days)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(days);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(days, RemainingDays);
+        UsedDays += days;
+    }
 }

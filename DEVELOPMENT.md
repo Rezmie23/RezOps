@@ -84,7 +84,7 @@ UPDATE dbo.LeaveTypes SET DefaultAnnualEntitlement = 5 WHERE Code = N'EMERGENCY'
 INSERT INTO dbo.PublicHolidays ([Date], [Name]) VALUES ('2030-01-01', N'Sample public holiday');
 ```
 
-The holiday calendar starts empty. Configure the dates relevant to the organization. When adjusting a stored employee entitlement through controlled database maintenance, ensure it covers days already used and reserved. Manager review, HR review, and employee and leave administration screens are scheduled for later phases. See [README.md](README.md) for the endpoint list and manual employee workflow.
+The holiday calendar starts empty. Configure the dates relevant to the organization. When adjusting a stored employee entitlement through controlled database maintenance, ensure it covers days already used and reserved. Employee and leave administration screens are scheduled for later phases. See [README.md](README.md) for the endpoint list and manual employee workflow.
 
 ### Phase 2 verification
 
@@ -93,9 +93,20 @@ The holiday calendar starts empty. Configure the dates relevant to the organizat
 - Using the original development credentials, the Employee profile opened the leave area and completed submission, overlap rejection, history, and cancellation through Razor MVC. The cancelled verification application remains in development history. Its reservation was released and used days stayed unchanged.
 - The Manager and HR Administrator profiles still loaded, and both roles received HTTP 403 from the employee leave API. The development OpenAPI document included the leave routes.
 
+## Phase 3 · Approval workflow
+
+`ApprovalRoutes` stores one Manager and one distinct HR Administrator assignment per department. The HR-only routing screen uses linked employees with the required Identity roles. A request snapshots both assignees in `ApprovalTasks`. A Manager task starts pending and the HR task activates only after Manager approval. Each reviewer sees only authorized tasks assigned to their employee record. A reviewer cannot review their own leave. Task state and decision notes appear in the employee's request details.
+
+Submission, cancellation, and approval decisions share the same transaction-owned employee lock. HR final approval charges the application's existing per-year allocations to used days and closes the reservation in the same transaction. Rejection at either stage and cancellation while the application is pending release the reservation and close outstanding tasks. Duplicate decisions cannot post a second deduction.
+
+Apply migration `20261219032718_AddApprovalWorkflow` with the existing EF CLI setup. It creates the two approval tables and routes previously pending Development department applications when the original development Manager and HR Administrator accounts exist. Other departments can route older pending applications through **Approval routing**. Development seeding provisions the Development route on a fresh database and preserves a route already configured there.
+
+The employee REST details endpoint includes approval progress. The Phase 3 reviewer queues and route configuration use Razor MVC. The [README approval walkthrough](README.md#try-the-approval-workflow-with-all-three-roles) covers manual testing with all three roles.
+
+Debug and Release builds completed with zero warnings and errors, and all 24 automated cases passed in both configurations. The existing manual-test database retained its account IDs, Identity hashes, employee links, and requests after the migration. At port 5281, all three original logins worked and the previously pending request appeared in the Manager queue. Its HR task was waiting for Manager approval.
+
 ## Remaining phases
 
-3. Configurable approval routing and approval tasks.
 4. Email templates, notifications, and audit history.
 5. Outbox processing and mock ERP/SAP integration.
 6. Dashboards and employee, leave type, entitlement, and holiday administration interfaces.

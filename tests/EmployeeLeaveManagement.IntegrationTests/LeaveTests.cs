@@ -24,7 +24,12 @@ public sealed class LeaveTests(SqlServerWebFixture fixture) : IClassFixture<SqlS
     private const string EmployeeEmail = "employee@flowerp.example";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter<LeaveStatus>() }
+        Converters =
+        {
+            new JsonStringEnumConverter<LeaveStatus>(),
+            new JsonStringEnumConverter<ApprovalStage>(),
+            new JsonStringEnumConverter<ApprovalTaskStatus>()
+        }
     };
 
     [Fact]
@@ -52,7 +57,9 @@ public sealed class LeaveTests(SqlServerWebFixture fixture) : IClassFixture<SqlS
         Assert.Equal(LeaveStatus.PendingApproval, created.Status);
         Assert.Equal(created.CreatedAt, created.SubmittedAt);
         var details = await client.GetFromJsonAsync<LeaveDetailsDto>(response.Headers.Location!, JsonOptions);
-        Assert.Equal(created, details);
+        Assert.NotNull(details);
+        Assert.Equal(created with { ApprovalProgress = details.ApprovalProgress }, details);
+        Assert.Equal(created.ApprovalProgress, details.ApprovalProgress);
 
         var list = await client.GetFromJsonAsync<LeaveSummaryDto[]>("/api/leave/applications", JsonOptions);
         Assert.Contains(list!, entry => entry.Id == created.Id);
