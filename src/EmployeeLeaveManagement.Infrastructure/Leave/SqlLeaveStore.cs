@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeLeaveManagement.Infrastructure.Leave;
 
-internal sealed partial class SqlLeaveStore(FlowDbContext database)
+internal sealed partial class SqlLeaveStore(FlowDbContext database, RecordLeaveActivity activity, ILeaveActivityStore activityStore)
     : ILeaveStore, ILeaveQueries, IApprovalStore, IApprovalQueries, IApprovalRoutes
 {
     public async Task<LeaveResult> ExecuteForEmployeeAsync(Guid userId,

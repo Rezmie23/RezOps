@@ -4,7 +4,7 @@ namespace EmployeeLeaveManagement.Application.Leave;
 
 public sealed record SubmitLeave(Guid UserId, int LeaveTypeId, DateOnly StartDate, DateOnly EndDate, string? Reason);
 
-public sealed class SubmitLeaveHandler(ILeaveStore store, TimeProvider clock)
+public sealed class SubmitLeaveHandler(ILeaveStore store, RecordLeaveActivity activity, TimeProvider clock)
 {
     public Task<LeaveResult> HandleAsync(SubmitLeave command, CancellationToken cancellationToken)
     {
@@ -78,6 +78,7 @@ public sealed class SubmitLeaveHandler(ILeaveStore store, TimeProvider clock)
         }
 
         store.AddApplication(application);
+        await activity.ApplicationAsync(command.UserId, application, LeaveEventKind.Submitted, now, cancellationToken);
         return LeaveResult.Success(application.Id);
     }
 }

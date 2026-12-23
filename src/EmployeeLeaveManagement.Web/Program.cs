@@ -27,10 +27,11 @@ builder.Services.AddScoped<SubmitLeaveHandler>();
 builder.Services.AddScoped<CancelLeaveHandler>();
 builder.Services.AddScoped<DecideApprovalHandler>();
 builder.Services.AddScoped<ConfigureApprovalRouteHandler>();
+builder.Services.AddScoped<RecordLeaveActivity>();
 builder.Services.AddOpenApi("v1", options =>
     options.ShouldInclude = description => description.RelativePath?.StartsWith("api/leave/", StringComparison.Ordinal) == true);
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("FlowERP")
-    ?? throw new InvalidOperationException("Configure the ConnectionStrings:FlowERP setting."));
+    ?? throw new InvalidOperationException("Configure the ConnectionStrings:FlowERP setting."), builder.Configuration);
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Workforce", policy => policy.RequireRole(Roles.Employee, Roles.Manager, Roles.HrAdministrator));
 

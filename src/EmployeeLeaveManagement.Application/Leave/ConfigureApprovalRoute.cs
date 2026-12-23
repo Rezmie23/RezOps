@@ -2,7 +2,7 @@ using EmployeeLeaveManagement.Domain.Leave;
 
 namespace EmployeeLeaveManagement.Application.Leave;
 
-public sealed record ConfigureApprovalRoute(Guid DepartmentId, Guid ManagerId, Guid HrId);
+public sealed record ConfigureApprovalRoute(Guid DepartmentId, Guid ManagerId, Guid HrId, Guid ActorUserId);
 public sealed record DepartmentRouteDto(Guid Id, string Name, Guid? ManagerId, Guid? HrId);
 public sealed record ApproverDto(Guid Id, string Name);
 public sealed record ApprovalRouteOptions(IReadOnlyList<DepartmentRouteDto> Departments,
@@ -11,7 +11,7 @@ public sealed record ApprovalRouteOptions(IReadOnlyList<DepartmentRouteDto> Depa
 public interface IApprovalRoutes
 {
     Task<ApprovalRouteOptions> GetOptionsAsync(CancellationToken cancellationToken);
-    Task<LeaveResult> ConfigureAsync(ApprovalRoute route, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<LeaveResult> ConfigureAsync(ApprovalRoute route, Guid actorUserId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 public sealed class ConfigureApprovalRouteHandler(IApprovalRoutes routes, TimeProvider clock)
@@ -25,6 +25,6 @@ public sealed class ConfigureApprovalRouteHandler(IApprovalRoutes routes, TimePr
         }
 
         return routes.ConfigureAsync(new ApprovalRoute(command.DepartmentId, command.ManagerId, command.HrId),
-            clock.GetUtcNow(), cancellationToken);
+            command.ActorUserId, clock.GetUtcNow(), cancellationToken);
     }
 }

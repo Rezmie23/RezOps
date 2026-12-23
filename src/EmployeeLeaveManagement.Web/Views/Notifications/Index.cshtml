@@ -1,0 +1,46 @@
+@using EmployeeLeaveManagement.Application.Leave
+@model IReadOnlyList<NotificationItem>
+@{
+    ViewData["Title"] = "Notifications";
+}
+<h1 class="h2 mb-4">Notifications</h1>
+@if (Model.Count == 0)
+{
+    <p>Your inbox is empty.</p>
+}
+else
+{
+    <div class="list-group shadow-sm">
+        @foreach (var notice in Model)
+        {
+            <article class="list-group-item px-3 py-3">
+                <h2 class="h6">@notice.Subject
+                    @if (notice.ReadAt is null)
+                    {
+                        <span class="badge text-bg-primary ms-1">Unread</span>
+                    }
+                </h2>
+                <p class="mb-1">@notice.Body</p>
+                <p class="small text-body-secondary">
+                    <time datetime="@notice.CreatedAt.ToString("O")">@notice.CreatedAt.ToString("dd MMM yyyy HH:mm 'UTC'")</time>
+                </p>
+                <div class="d-flex flex-wrap gap-3 align-items-center">
+                    @if (notice.TaskId is Guid taskId)
+                    {
+                        <a asp-controller="Approvals" asp-action="Details" asp-route-id="@taskId">View review</a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Leave" asp-action="Details" asp-route-id="@notice.ApplicationId">View application</a>
+                    }
+                    @if (notice.ReadAt is null)
+                    {
+                        <form asp-action="MarkRead" asp-route-id="@notice.Id" method="post">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Mark as read</button>
+                        </form>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+}

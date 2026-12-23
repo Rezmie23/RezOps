@@ -6,7 +6,7 @@ RezOps is an ERP-style application built as a modular monolith on ASP.NET Core 1
 
 Use a [.NET 10 SDK](https://learn.microsoft.com/dotnet/core/install/windows), Windows PowerShell, and SQL Server LocalDB. Use an integrated Windows account with permission to create the development database. The default is the existing `FlowERP` database on `(localdb)\MSSQLLocalDB`. The database name and its connection setting retain their Phase 1 names for compatibility.
 
-Run these commands from the repository root to restore dependencies and apply pending migrations. Phase 2 adds the leave tables and catalog. Phase 3 adds approval routes and tasks. Existing Identity, employee, and department records stay in the same database.
+Run these commands from the repository root to restore dependencies and apply pending migrations. Phase 2 adds the leave tables and catalog. Phase 3 adds approval routes and tasks. Phase 4 adds activity history and notifications. Existing Identity, employee, and department records stay in the same database.
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
@@ -56,6 +56,24 @@ Use the same local database throughout. If you already have the manual test inst
 6. **Rejection check**. Submit a different date and reject it as Manager or, after Manager approval, as HR. The employee sees **Rejected** and the reserved day is available again. A decision note is visible on the employee's application.
 
 HR can update **Approval routing** for any department. Changes apply to new applications and existing pending applications that have no assigned steps. Already-assigned tasks keep their original reviewers.
+
+### Try notifications and audit history
+
+1. Submit a fresh request as Employee. Open **Notifications** for the submission receipt, and open the request for the **Submitted** audit entry.
+2. Sign in as the Manager. Their inbox should contain a review request with the same reference. Use **View review**, then approve. HR should now receive a notification.
+3. Sign in as HR and approve. The employee should see an approval notification and the request should show **Submitted**, **Manager approved**, and **HR approved**, with the actor and UTC time for each event. **Mark as read** updates the signed-in account's inbox.
+
+Notifications are available in the app by default. For email delivery, configure an SMTP relay under `LeaveMail`. For example, with a local SMTP capture service already listening on port 1025, set the following process variables before starting the app. The sample accounts use the reserved `.example` domain.
+
+```powershell
+$env:LeaveMail__Enabled = 'true'
+$env:LeaveMail__Host = '127.0.0.1'
+$env:LeaveMail__Port = '1025'
+$env:LeaveMail__UseTls = 'false'
+$env:LeaveMail__From = 'leave@flowerp.example'
+```
+
+For a remote authenticated SMTP provider, use STARTTLS and supply `LeaveMail:UserName` and `LeaveMail:Password` from User Secrets or a deployment secret provider. Submit a fresh request after enabling email. Existing inbox-only entries stay in the inbox.
 
 The initial configurable entitlements are Annual 14, Medical 14, Emergency 5, and Unpaid 30 working days per calendar year. These are development defaults. Dates are inclusive. Saturdays, Sundays, and dates in the public holiday table are excluded. Requests across calendar years reserve days against each year's balance. See [DEVELOPMENT.md](DEVELOPMENT.md) for calendar and entitlement configuration.
 

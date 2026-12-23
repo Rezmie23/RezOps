@@ -27,6 +27,7 @@
                 <dt class="col-sm-4">Decision note</dt><dd class="col-sm-8 text-break">@Model.Note</dd>
             }
         </dl>
+        <partial name="_LeaveAudit" model='ViewData["AuditHistory"]' />
         @if (Model.Status == ApprovalTaskStatus.Pending)
         {
             <form asp-action="Decide" asp-route-id="@Model.Item.Id" method="post">

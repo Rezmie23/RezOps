@@ -10,7 +10,8 @@ namespace EmployeeLeaveManagement.Web.Features.Leave;
 [Authorize(Roles = Roles.Manager + "," + Roles.HrAdministrator)]
 [ApiExplorerSettings(IgnoreApi = true)]
 [Route("approvals")]
-public sealed class ApprovalsController(IApprovalQueries queries, DecideApprovalHandler decide) : Controller
+public sealed class ApprovalsController(IApprovalQueries queries, DecideApprovalHandler decide,
+    ILeaveActivityQueries activity) : Controller
 {
     private ApprovalReviewer Reviewer => new(User.UserId(), User.IsInRole(Roles.Manager),
         User.IsInRole(Roles.HrAdministrator));
@@ -23,7 +24,12 @@ public sealed class ApprovalsController(IApprovalQueries queries, DecideApproval
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken)
     {
         var details = await queries.GetDetailsAsync(Reviewer, id, cancellationToken);
-        return details is null ? NotFound() : View(details);
+        if (details is null)
+        {
+            return NotFound();
+        }
+
+        return await DetailsViewAsync(details, cancellationToken);
     }
 
     [HttpPost("{id:guid}/decision")]
@@ -52,11 +58,17 @@ public sealed class ApprovalsController(IApprovalQueries queries, DecideApproval
             ViewData["DecisionError"] = result.Message;
             Response.StatusCode = result.Error == LeaveError.Conflict
                 ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
-            return View(nameof(Details), details);
+            return await DetailsViewAsync(details, cancellationToken);
         }
 
         TempData["ApprovalMessage"] = input.Decision == "approve" ? "Approval saved." : "Rejection saved.";
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<IActionResult> DetailsViewAsync(ApprovalDetails details, CancellationToken cancellationToken)
+    {
+        ViewData["AuditHistory"] = await activity.GetApplicationHistoryAsync(details.ApplicationId, cancellationToken);
+        return View(nameof(Details), details);
     }
 }
 

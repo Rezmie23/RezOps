@@ -43,6 +43,7 @@
                 }
             </dl>
         }
+        <partial name="_LeaveAudit" model='ViewData["AuditHistory"]' />
         @if (Model.Status == LeaveStatus.PendingApproval)
         {
             <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">

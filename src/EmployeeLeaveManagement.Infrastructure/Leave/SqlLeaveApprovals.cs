@@ -48,7 +48,7 @@ internal sealed partial class SqlLeaveStore
         VisibleTasks(reviewer).Where(task => task.Id == id)
             .Select(task => new ApprovalDetails(new ApprovalQueueItem(task.Id, task.Application.Reference,
                 task.Application.Employee.FullName, task.Application.LeaveType.Name, task.Application.StartDate,
-                task.Application.EndDate, task.Application.Days, task.Stage), task.Application.Reason, task.Status, task.Note))
+                task.Application.EndDate, task.Application.Days, task.Stage), task.Application.Reason, task.Status, task.Note, task.ApplicationId))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<ApprovalRouteOptions> GetOptionsAsync(CancellationToken cancellationToken)
@@ -65,13 +65,16 @@ internal sealed partial class SqlLeaveStore
         return new ApprovalRouteOptions(departments, managers, hr);
     }
 
-    public Task<LeaveResult> ConfigureAsync(ApprovalRoute proposed, DateTimeOffset now,
+    public Task<LeaveResult> ConfigureAsync(ApprovalRoute proposed, Guid actorUserId, DateTimeOffset now,
         CancellationToken cancellationToken) =>
         ExecuteLockedAsync($"LeaveRoute:{proposed.DepartmentId:N}", async token =>
         {
-            if (!await database.Departments.AnyAsync(department => department.Id == proposed.DepartmentId, token)
-                || !await EmployeesInRole(Roles.Manager).AnyAsync(employee => employee.Id == proposed.ManagerId, token)
-                || !await EmployeesInRole(Roles.HrAdministrator).AnyAsync(employee => employee.Id == proposed.HrId, token))
+            var department = await database.Departments.FindAsync([proposed.DepartmentId], token);
+            var manager = await EmployeesInRole(Roles.Manager).Where(employee => employee.Id == proposed.ManagerId)
+                .Select(employee => employee.FullName).SingleOrDefaultAsync(token);
+            var hr = await EmployeesInRole(Roles.HrAdministrator).Where(employee => employee.Id == proposed.HrId)
+                .Select(employee => employee.FullName).SingleOrDefaultAsync(token);
+            if (department is null || manager is null || hr is null)
             {
                 return LeaveResult.Failure(LeaveError.Invalid, "Select an existing department, Manager, and HR Administrator.");
             }
@@ -80,17 +83,22 @@ internal sealed partial class SqlLeaveStore
             if (existing is null)
             {
                 database.ApprovalRoutes.Add(proposed);
+                await AuditRouteAsync();
             }
-            else
+            else if (existing.ManagerId != proposed.ManagerId || existing.HrId != proposed.HrId)
             {
                 existing.Assign(proposed.ManagerId, proposed.HrId);
+                await AuditRouteAsync();
             }
 
-            await RouteExistingPendingAsync(proposed, now, token);
+            await RouteExistingPendingAsync(proposed, actorUserId, now, token);
             return LeaveResult.Success(proposed.DepartmentId);
+
+            Task AuditRouteAsync() => activityStore.WriteAuditAsync(actorUserId, null, proposed.DepartmentId,
+                LeaveEventKind.RouteConfigured, now, $"{department.Name} · Manager {manager} · HR {hr}", token);
         }, cancellationToken);
 
-    private async Task RouteExistingPendingAsync(ApprovalRoute route, DateTimeOffset now,
+    private async Task RouteExistingPendingAsync(ApprovalRoute route, Guid actorUserId, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var candidates = database.LeaveApplications.Where(application =>
@@ -111,6 +119,7 @@ internal sealed partial class SqlLeaveStore
                 if (application.TryStartApproval(route, now))
                 {
                     database.ApprovalTasks.AddRange(application.ApprovalTasks);
+                    await activity.ApplicationAsync(actorUserId, application, LeaveEventKind.Routed, now, cancellationToken);
                 }
             }
         }

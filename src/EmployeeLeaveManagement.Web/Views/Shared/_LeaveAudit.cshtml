@@ -1,0 +1,24 @@
+@using EmployeeLeaveManagement.Application.Leave
+@using EmployeeLeaveManagement.Web.Features.Leave
+@model IReadOnlyList<AuditItem>
+<h2 class="h5 mt-4">Audit history</h2>
+@if (Model.Count == 0)
+{
+    <p class="text-body-secondary">No audit events have been recorded for this view.</p>
+}
+else
+{
+    <ul class="list-unstyled border-top">
+        @foreach (var entry in Model)
+        {
+            <li class="border-bottom py-2">
+                <div><strong>@entry.Kind.Label()</strong> <span class="text-body-secondary">by @entry.ActorName</span></div>
+                <time datetime="@entry.OccurredAt.ToString("O")" class="small text-body-secondary">@entry.OccurredAt.ToString("dd MMM yyyy HH:mm 'UTC'")</time>
+                @if (entry.Detail is not null)
+                {
+                    <div class="small">@entry.Detail</div>
+                }
+            </li>
+        }
+    </ul>
+}

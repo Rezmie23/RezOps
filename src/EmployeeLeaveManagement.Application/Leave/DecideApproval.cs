@@ -10,7 +10,7 @@ public interface IApprovalStore
         Func<ApprovalTask, CancellationToken, Task<LeaveResult>> decide, CancellationToken cancellationToken);
 }
 
-public sealed class DecideApprovalHandler(IApprovalStore approvals, ILeaveStore leave, TimeProvider clock)
+public sealed class DecideApprovalHandler(IApprovalStore approvals, ILeaveStore leave, RecordLeaveActivity activity, TimeProvider clock)
 {
     public Task<LeaveResult> HandleAsync(DecideApproval command, CancellationToken cancellationToken)
     {
@@ -22,10 +22,10 @@ public sealed class DecideApprovalHandler(IApprovalStore approvals, ILeaveStore 
         }
 
         return approvals.ExecuteForTaskAsync(command.Reviewer, command.TaskId,
-            (task, token) => DecideAsync(task, command.Approve, note, token), cancellationToken);
+            (task, token) => DecideAsync(command.Reviewer.UserId, task, command.Approve, note, token), cancellationToken);
     }
 
-    private async Task<LeaveResult> DecideAsync(ApprovalTask task, bool approve, string? note,
+    private async Task<LeaveResult> DecideAsync(Guid actorUserId, ApprovalTask task, bool approve, string? note,
         CancellationToken cancellationToken)
     {
         var application = task.Application;
@@ -51,8 +51,20 @@ public sealed class DecideApprovalHandler(IApprovalStore approvals, ILeaveStore 
             }
         }
 
-        return application.TryDecide(task.Id, approve, note, clock.GetUtcNow())
-            ? LeaveResult.Success(application.Id)
-            : LeaveResult.Failure(LeaveError.Conflict, "This task is no longer awaiting your decision.");
+        var now = clock.GetUtcNow();
+        if (!application.TryDecide(task.Id, approve, note, now))
+        {
+            return LeaveResult.Failure(LeaveError.Conflict, "This task is no longer awaiting your decision.");
+        }
+
+        var kind = (task.Stage, approve) switch
+        {
+            (ApprovalStage.Manager, true) => LeaveEventKind.ManagerApproved,
+            (ApprovalStage.Manager, false) => LeaveEventKind.ManagerRejected,
+            (ApprovalStage.Hr, true) => LeaveEventKind.HrApproved,
+            _ => LeaveEventKind.HrRejected
+        };
+        await activity.ApplicationAsync(actorUserId, application, kind, now, cancellationToken);
+        return LeaveResult.Success(application.Id);
     }
 }

@@ -28,6 +28,57 @@ public sealed class ApprovalWorkflowTests(SqlServerWebFixture fixture) : IClassF
     };
 
     [Fact]
+    public async Task NotificationsFollowTheReviewAndAuditRecordsTheActor()
+    {
+        using var employee = await SignInAsync("employee", Roles.Employee);
+        using var manager = await SignInAsync("manager", Roles.Manager);
+        using var hr = await SignInAsync("hr", Roles.HrAdministrator);
+        var day = FirstMonday(2050);
+        var leave = await SubmitAsync(employee, day, day);
+        var (managerTask, hrTask) = await GetTasksAsync(leave.Id);
+        var managerInbox = await manager.GetStringAsync("/notifications");
+        Assert.Contains($"Manager review requested for {leave.Reference}", managerInbox);
+        Assert.DoesNotContain(leave.Reference, await hr.GetStringAsync("/notifications"));
+        Assert.Contains($"Leave request {leave.Reference} submitted", await employee.GetStringAsync("/notifications"));
+
+        Guid managerNotice;
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<FlowDbContext>();
+            managerNotice = await database.LeaveNotifications.Where(entry => entry.TaskId == managerTask)
+                .Select(entry => entry.Id).SingleAsync();
+        }
+
+        using var forbidden = await hr.PostAsync($"/notifications/{managerNotice}/read",
+            Form(await hr.GetStringAsync("/notifications")));
+        Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
+        using var marked = await manager.PostAsync($"/notifications/{managerNotice}/read", Form(managerInbox));
+        Assert.Equal(HttpStatusCode.Redirect, marked.StatusCode);
+        using var managerDecision = await DecideAsync(manager, managerTask, "approve");
+        Assert.Equal(HttpStatusCode.Redirect, managerDecision.StatusCode);
+        Assert.Contains($"HR review requested for {leave.Reference}", await hr.GetStringAsync("/notifications"));
+        using var finalDecision = await DecideAsync(hr, hrTask, "approve");
+        Assert.Equal(HttpStatusCode.Redirect, finalDecision.StatusCode);
+        Assert.Contains($"Leave request {leave.Reference} approved", await employee.GetStringAsync("/notifications"));
+        var history = await employee.GetStringAsync($"/leave/{leave.Id}");
+        Assert.Contains("Audit history", history);
+        Assert.Contains("Manager approved", history);
+        Assert.Contains("HR approved", history);
+
+        await using var readScope = fixture.Services.CreateAsyncScope();
+        var persisted = readScope.ServiceProvider.GetRequiredService<FlowDbContext>();
+        var events = await persisted.LeaveAuditEntries.Where(entry => entry.ApplicationId == leave.Id)
+            .OrderBy(entry => entry.OccurredAt).ToListAsync();
+        Assert.Equal(new[] { LeaveEventKind.Submitted, LeaveEventKind.ManagerApproved, LeaveEventKind.HrApproved },
+            events.Select(entry => entry.Kind));
+        Assert.Equal(3, events.Select(entry => entry.ActorUserId).Distinct().Count());
+        var messages = await persisted.LeaveNotifications.Where(entry => entry.ApplicationId == leave.Id).ToListAsync();
+        Assert.Equal(4, messages.Count);
+        Assert.All(messages, entry => Assert.Equal(EmailDelivery.InboxOnly, entry.Delivery));
+        Assert.NotNull(messages.Single(entry => entry.Id == managerNotice).ReadAt);
+    }
+
+    [Fact]
     public async Task ManagerActivatesHrAndOnlyFinalApprovalChargesBothYears()
     {
         using var employee = await SignInAsync("employee", Roles.Employee);

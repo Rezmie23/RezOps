@@ -9,7 +9,7 @@ namespace EmployeeLeaveManagement.Web.Features.Leave;
 [Route("leave")]
 [ApiExplorerSettings(IgnoreApi = true)]
 public sealed class LeaveController(ILeaveQueries queries, SubmitLeaveHandler submit, CancelLeaveHandler cancel,
-    TimeProvider clock) : Controller
+    ILeaveActivityQueries activity, TimeProvider clock) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(int? year, CancellationToken cancellationToken)
@@ -58,7 +58,13 @@ public sealed class LeaveController(ILeaveQueries queries, SubmitLeaveHandler su
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken)
     {
         var application = await queries.GetApplicationAsync(User.UserId(), id, cancellationToken);
-        return application is null ? NotFound() : View(application);
+        if (application is null)
+        {
+            return NotFound();
+        }
+
+        ViewData["AuditHistory"] = await activity.GetApplicationHistoryAsync(id, cancellationToken);
+        return View(application);
     }
 
     [HttpPost("{id:guid}/cancel")]

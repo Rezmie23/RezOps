@@ -105,11 +105,26 @@ The employee REST details endpoint includes approval progress. The Phase 3 revie
 
 Debug and Release builds completed with zero warnings and errors, and all 24 automated cases passed in both configurations. The existing manual-test database retained its account IDs, Identity hashes, employee links, and requests after the migration. At port 5281, all three original logins worked and the previously pending request appeared in the Manager queue. Its HR task was waiting for Manager approval.
 
+## Phase 4 · Notifications and audit history
+
+`LeaveAuditEntries` stores the event, actor, timestamp, and leave application or department. `LeaveNotifications` stores the private inbox and a snapshot of the email subject and body. Approval decisions, submissions, cancellations, and route updates record their activity inside the same SQL transaction as the business change. A rejected command or rolled-back write leaves no activity rows. Historical requests retain their Phase 3 task decisions. Audit history starts when Phase 4 records the next action.
+
+Submission notifies the employee and the Manager. Manager approval notifies the assigned HR reviewer. Final approval or rejection notifies the employee. Cancellation notifies the employee and the reviewer whose active task was closed. Routing a formerly unassigned application notifies its new Manager. The email templates include the reference and next action. Medical reasons and decision notes stay in the role-protected request views.
+
+The inbox uses the authenticated Identity ID for visibility and mark-as-read. An employee sees audit history only for their own applications. Reviewers see history only after their task access check. HR sees the recent route configuration history.
+
+Email is opt-in. A background worker sends queued mail after the leave transaction commits. It takes a SQL lock per message, retries delivery up to five attempts, and records the outcome separately from the request. SMTP delivery is at least once if the relay accepts a message immediately before a process failure prevents the delivery status from committing. This worker serves leave notifications. Phase 5 introduces ERP export and its separate outbox workflow.
+
+Migration `20261223023905_AddLeaveNotifications` adds the two activity tables. Debug and Release builds finished with zero warnings and errors. All 25 automated cases passed in both builds. A separate loopback SMTP check captured the two submission emails and confirmed both delivery records were marked sent. The migration preserved the existing manual-test accounts and requests. Their inboxes and sign-ins were verified at port 5281 with email delivery disabled.
+
 ## Remaining phases
 
-4. Email templates, notifications, and audit history.
 5. Outbox processing and mock ERP/SAP integration.
 6. Dashboards and employee, leave type, entitlement, and holiday administration interfaces.
 7. Full workflow test coverage, debugging, documentation, and final verification.
 
 Phase 2 exposes the REST API and a development OpenAPI document. Each subsequent phase awaits an explicit instruction.
+
+### Portfolio demo direction
+
+For Phase 6, use **RezOps** as a candidate display brand. Build the demo around a fictional Malaysian organization with Engineering, Sales, and People Operations. Give sample employees fictional Malaysian names, job titles, reporting lines, and office locations. Keep the working manual-test accounts and their history available alongside the demo data. A useful routing demonstration is an Engineering request appearing only for its assigned Manager, followed by a handoff to shared HR. Prioritize a consistent visual hierarchy, readable status colors, and dashboards that surface the next action for each role.

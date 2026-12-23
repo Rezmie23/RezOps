@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using EmployeeLeaveManagement.Application.Access;
 using EmployeeLeaveManagement.Application.Employees;
 using EmployeeLeaveManagement.Application.Leave;
@@ -7,13 +8,15 @@ using EmployeeLeaveManagement.Infrastructure.Leave;
 using EmployeeLeaveManagement.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EmployeeLeaveManagement.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString,
+        IConfiguration configuration)
     {
         services.AddDbContext<FlowDbContext>(options => options.UseSqlServer(connectionString));
 
@@ -38,6 +41,17 @@ public static class DependencyInjection
         services.AddScoped<IApprovalStore>(provider => provider.GetRequiredService<SqlLeaveStore>());
         services.AddScoped<IApprovalQueries>(provider => provider.GetRequiredService<SqlLeaveStore>());
         services.AddScoped<IApprovalRoutes>(provider => provider.GetRequiredService<SqlLeaveStore>());
+        services.AddScoped<SqlLeaveActivity>();
+        services.AddScoped<ILeaveActivityStore>(provider => provider.GetRequiredService<SqlLeaveActivity>());
+        services.AddScoped<ILeaveActivityQueries>(provider => provider.GetRequiredService<SqlLeaveActivity>());
+        services.AddOptions<LeaveMailOptions>().Bind(configuration.GetSection("LeaveMail"))
+            .Validate(options => !options.Enabled || (!string.IsNullOrWhiteSpace(options.Host)
+                && options.Port is > 0 and <= 65535 && MailAddress.TryCreate(options.From, out _)
+                && string.IsNullOrEmpty(options.UserName) == string.IsNullOrEmpty(options.Password)
+                && (options.UseTls || string.IsNullOrEmpty(options.UserName))),
+                "Configure the SMTP host, port and sender. SMTP credentials require TLS.")
+            .ValidateOnStart();
+        services.AddHostedService<LeaveMailWorker>();
 
         return services;
     }

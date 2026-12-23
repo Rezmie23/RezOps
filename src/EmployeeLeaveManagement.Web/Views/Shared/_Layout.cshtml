@@ -16,9 +16,15 @@
             <a asp-controller="Workspace" asp-action="Home" class="brand text-decoration-none">@applicationName</a>
             @if (User.Identity?.IsAuthenticated == true)
             {
-                <form asp-controller="Account" asp-action="Logout" method="post">
-                    <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">Sign out</button>
-                </form>
+                <div class="d-flex flex-wrap justify-content-end gap-2">
+                    @if (User.IsInRole(Roles.Employee) || User.IsInRole(Roles.Manager) || User.IsInRole(Roles.HrAdministrator))
+                    {
+                        <a asp-controller="Notifications" asp-action="Index" class="btn btn-sm btn-outline-light">Notifications</a>
+                    }
+                    <form asp-controller="Account" asp-action="Logout" method="post">
+                        <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">Sign out</button>
+                    </form>
+                </div>
             }
         </nav>
     </header>

@@ -45,4 +45,14 @@ internal static class LeavePresentation
         ApprovalTaskStatus.Pending => "Awaiting decision",
         _ => status.ToString()
     };
+
+    public static string Label(this LeaveEventKind kind) => kind switch
+    {
+        LeaveEventKind.ManagerApproved => "Manager approved",
+        LeaveEventKind.ManagerRejected => "Manager rejected",
+        LeaveEventKind.HrApproved => "HR approved",
+        LeaveEventKind.HrRejected => "HR rejected",
+        LeaveEventKind.RouteConfigured => "Approval route saved",
+        _ => kind.ToString()
+    };
 }

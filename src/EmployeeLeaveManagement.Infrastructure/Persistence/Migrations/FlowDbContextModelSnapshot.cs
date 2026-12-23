@@ -173,6 +173,52 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveAuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ApplicationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("ApplicationId", "OccurredAt");
+
+                    b.HasIndex("Kind", "OccurredAt");
+
+                    b.ToTable("LeaveAuditEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveAuditEntries_Subject", "([ApplicationId] IS NOT NULL AND [DepartmentId] IS NULL) OR ([ApplicationId] IS NULL AND [DepartmentId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveBalance", b =>
                 {
                     b.Property<Guid>("EmployeeId")
@@ -200,6 +246,66 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_LeaveBalances_Year", "[Year] BETWEEN 1 AND 9999");
                         });
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Delivery")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RecipientAddress")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("Delivery", "NextAttemptAt");
+
+                    b.HasIndex("RecipientUserId", "CreatedAt");
+
+                    b.ToTable("LeaveNotifications", (string)null);
                 });
 
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveType", b =>
@@ -574,6 +680,25 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("LeaveType");
                 });
 
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveAuditEntry", b =>
+                {
+                    b.HasOne("EmployeeLeaveManagement.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveBalance", b =>
                 {
                     b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", null)
@@ -587,6 +712,26 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                         .HasForeignKey("LeaveTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EmployeeLeaveManagement.Domain.Leave.LeaveNotification", b =>
+                {
+                    b.HasOne("EmployeeLeaveManagement.Domain.Leave.LeaveApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EmployeeLeaveManagement.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EmployeeLeaveManagement.Domain.Leave.ApprovalTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("EmployeeLeaveManagement.Domain.Organization.Employee", b =>
