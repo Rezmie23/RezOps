@@ -39,6 +39,7 @@
         @if (User.IsInRole(Roles.HrAdministrator))
         {
             <a asp-controller="ApprovalRoutes" asp-action="Index" class="btn btn-outline-secondary mt-4">Approval routing</a>
+            <a asp-controller="ErpExports" asp-action="Index" class="btn btn-outline-secondary mt-4">ERP exports</a>
         }
     </div>
 </section>

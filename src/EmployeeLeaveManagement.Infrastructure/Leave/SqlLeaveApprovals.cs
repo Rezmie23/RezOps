@@ -48,7 +48,9 @@ internal sealed partial class SqlLeaveStore
         VisibleTasks(reviewer).Where(task => task.Id == id)
             .Select(task => new ApprovalDetails(new ApprovalQueueItem(task.Id, task.Application.Reference,
                 task.Application.Employee.FullName, task.Application.LeaveType.Name, task.Application.StartDate,
-                task.Application.EndDate, task.Application.Days, task.Stage), task.Application.Reason, task.Status, task.Note, task.ApplicationId))
+                task.Application.EndDate, task.Application.Days, task.Stage), task.Application.Reason, task.Status, task.ApplicationId,
+                task.Application.ApprovalTasks.OrderBy(step => step.Stage)
+                    .Select(step => new ApprovalProgress(step.Stage, step.Status, step.CompletedAt, step.Note)).ToList()))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<ApprovalRouteOptions> GetOptionsAsync(CancellationToken cancellationToken)

@@ -9,7 +9,9 @@ using EmployeeLeaveManagement.Domain.Leave;
 using EmployeeLeaveManagement.Domain.Organization;
 using EmployeeLeaveManagement.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -49,21 +51,34 @@ public sealed class ApprovalWorkflowTests(SqlServerWebFixture fixture) : IClassF
                 .Select(entry => entry.Id).SingleAsync();
         }
 
-        using var forbidden = await hr.PostAsync($"/notifications/{managerNotice}/read",
+        using var forbidden = await hr.PostAsync($"/notifications/{managerNotice}/open",
             Form(await hr.GetStringAsync("/notifications")));
         Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
-        using var marked = await manager.PostAsync($"/notifications/{managerNotice}/read", Form(managerInbox));
+        using var marked = await manager.PostAsync($"/notifications/{managerNotice}/open", Form(managerInbox));
         Assert.Equal(HttpStatusCode.Redirect, marked.StatusCode);
-        using var managerDecision = await DecideAsync(manager, managerTask, "approve");
+        Assert.Equal($"/approvals/{managerTask}", marked.Headers.Location!.OriginalString);
+        using var managerDecision = await DecideAsync(manager, managerTask, "approve", note: "Manager reviewed coverage");
         Assert.Equal(HttpStatusCode.Redirect, managerDecision.StatusCode);
-        Assert.Contains($"HR review requested for {leave.Reference}", await hr.GetStringAsync("/notifications"));
-        using var finalDecision = await DecideAsync(hr, hrTask, "approve");
+        var hrInbox = await hr.GetStringAsync("/notifications");
+        Assert.Contains($"HR review requested for {leave.Reference}", hrInbox);
+        var hrNotice = await FindNoticeAsync(leave.Id, hrTask, "HR review");
+        using var openedHr = await hr.PostAsync($"/notifications/{hrNotice}/open", Form(hrInbox));
+        Assert.Equal($"/approvals/{hrTask}", openedHr.Headers.Location!.OriginalString);
+        Assert.Contains("Manager reviewed coverage", await hr.GetStringAsync($"/approvals/{hrTask}"));
+        using var finalDecision = await DecideAsync(hr, hrTask, "approve", note: "HR verified entitlement");
         Assert.Equal(HttpStatusCode.Redirect, finalDecision.StatusCode);
-        Assert.Contains($"Leave request {leave.Reference} approved", await employee.GetStringAsync("/notifications"));
+        var employeeInbox = await employee.GetStringAsync("/notifications");
+        Assert.Contains($"Leave request {leave.Reference} approved", employeeInbox);
+        var employeeNotice = await FindNoticeAsync(leave.Id, null, $"Leave request {leave.Reference} approved");
+        using var openedEmployee = await employee.PostAsync($"/notifications/{employeeNotice}/open", Form(employeeInbox));
+        Assert.Equal($"/leave/{leave.Id}", openedEmployee.Headers.Location!.OriginalString);
         var history = await employee.GetStringAsync($"/leave/{leave.Id}");
         Assert.Contains("Audit history", history);
         Assert.Contains("Manager approved", history);
         Assert.Contains("HR approved", history);
+        Assert.Contains("Manager reviewed coverage", history);
+        Assert.Contains("HR verified entitlement", history);
+        Assert.Contains("HR verified entitlement", await manager.GetStringAsync($"/approvals/{managerTask}"));
 
         await using var readScope = fixture.Services.CreateAsyncScope();
         var persisted = readScope.ServiceProvider.GetRequiredService<FlowDbContext>();
@@ -76,6 +91,82 @@ public sealed class ApprovalWorkflowTests(SqlServerWebFixture fixture) : IClassF
         Assert.Equal(4, messages.Count);
         Assert.All(messages, entry => Assert.Equal(EmailDelivery.InboxOnly, entry.Delivery));
         Assert.NotNull(messages.Single(entry => entry.Id == managerNotice).ReadAt);
+        Assert.NotNull(messages.Single(entry => entry.Id == hrNotice).ReadAt);
+        Assert.NotNull(messages.Single(entry => entry.Id == employeeNotice).ReadAt);
+    }
+
+    private async Task<Guid> FindNoticeAsync(Guid applicationId, Guid? taskId, string subjectPrefix)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<FlowDbContext>().LeaveNotifications
+            .Where(notice => notice.ApplicationId == applicationId && notice.TaskId == taskId
+                && notice.Subject.StartsWith(subjectPrefix))
+            .Select(notice => notice.Id).SingleAsync();
+    }
+
+    [Fact]
+    public async Task FinalApprovalExportsOnceEvenAfterTransientFailureAndReplay()
+    {
+        using var employee = await SignInAsync("employee", Roles.Employee);
+        using var manager = await SignInAsync("manager", Roles.Manager);
+        using var hr = await SignInAsync("hr", Roles.HrAdministrator);
+        var day = FirstMonday(2052);
+        var leave = await SubmitAsync(employee, day, day);
+        var (managerTask, hrTask) = await GetTasksAsync(leave.Id);
+        using var managerDecision = await DecideAsync(manager, managerTask, "approve");
+        Assert.Equal(HttpStatusCode.Redirect, managerDecision.StatusCode);
+
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<FlowDbContext>();
+        Assert.False(await database.ErpOutboxMessages.AnyAsync(message => message.ApplicationId == leave.Id));
+        using var managerExports = await manager.GetAsync("/erp-exports");
+        Assert.Equal("/account/denied", managerExports.Headers.Location!.AbsolutePath);
+        using var finalDecision = await DecideAsync(hr, hrTask, "approve", note: "Private decision context");
+        Assert.Equal(HttpStatusCode.Redirect, finalDecision.StatusCode);
+        var message = await database.ErpOutboxMessages.AsNoTracking().SingleAsync(item => item.ApplicationId == leave.Id);
+        Assert.Equal(ErpExportStatus.Pending, message.Status);
+        var payload = JsonSerializer.Deserialize<ErpLeavePayload>(message.Payload, JsonOptions);
+        Assert.NotNull(payload);
+        Assert.Equal("DEV-001", payload.EmployeeNumber);
+        Assert.Equal(leave.Reference, payload.Reference);
+        Assert.Equal(1, payload.WorkingDays);
+        Assert.DoesNotContain("Approval workflow test", message.Payload);
+        Assert.DoesNotContain("Private decision context", message.Payload);
+
+        using var worker = fixture.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ErpExport:Enabled"] = "true",
+                ["ErpExport:SimulateFailures"] = "1"
+            })));
+        _ = worker.Services;
+        var delivered = await WaitForDeliveryAsync(database, message.Id, 2);
+        Assert.StartsWith("SAP-MOCK-", delivered.Receipt);
+        Assert.Equal(2, delivered.Attempts);
+
+        // Replay the same message to model a receiver commit whose acknowledgment the publisher lost.
+        await database.ErpOutboxMessages.Where(item => item.Id == message.Id).ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.Status, ErpExportStatus.Pending)
+            .SetProperty(item => item.NextAttemptAt, DateTimeOffset.UtcNow));
+        var replay = await WaitForDeliveryAsync(database, message.Id, 3);
+        Assert.Equal(delivered.Receipt, replay.Receipt);
+        Assert.Equal(1, await database.MockErpReceipts.CountAsync(receipt => receipt.MessageId == message.Id));
+        Assert.Contains(delivered.Receipt!, await hr.GetStringAsync("/erp-exports"));
+    }
+
+    private static async Task<ErpOutboxMessage> WaitForDeliveryAsync(FlowDbContext database, Guid id, int attempts)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var message = await database.ErpOutboxMessages.AsNoTracking().SingleAsync(item => item.Id == id, timeout.Token);
+            if (message.Status == ErpExportStatus.Delivered && message.Attempts >= attempts)
+            {
+                return message;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), timeout.Token);
+        }
     }
 
     [Fact]
@@ -260,11 +351,11 @@ public sealed class ApprovalWorkflowTests(SqlServerWebFixture fixture) : IClassF
     }
 
     private static async Task<HttpResponseMessage> DecideAsync(HttpClient reviewer, Guid taskId, string decision,
-        string? tokenPage = null)
+        string? tokenPage = null, string note = "Workflow verification")
     {
         var form = await reviewer.GetStringAsync(tokenPage ?? $"/approvals/{taskId}");
         return await reviewer.PostAsync($"/approvals/{taskId}/decision", Form(form,
-            new("Decision", decision), new("Note", "Workflow verification")));
+            new("Decision", decision), new("Note", note)));
     }
 
     private static Task<HttpResponseMessage> CancelAsync(HttpClient employee, Guid id) =>

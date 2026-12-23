@@ -117,9 +117,20 @@ Email is opt-in. A background worker sends queued mail after the leave transacti
 
 Migration `20261223023905_AddLeaveNotifications` adds the two activity tables. Debug and Release builds finished with zero warnings and errors. All 25 automated cases passed in both builds. A separate loopback SMTP check captured the two submission emails and confirmed both delivery records were marked sent. The migration preserved the existing manual-test accounts and requests. Their inboxes and sign-ins were verified at port 5281 with email delivery disabled.
 
+## Phase 5 · ERP export outbox
+
+Migration `20261223033004_AddErpOutbox` adds `ErpOutboxMessages` and `MockErpReceipts`. It starts export tracking from the first final approval recorded after deployment.
+
+Final HR approval writes the outbox message in the same SQL transaction as the leave balance, audit entry, and notification. Each request has one outbox message. Its versioned payload contains the leave reference, employee number, leave type code, date range, working days, yearly allocations, and approval time. Leave reasons, decision notes, and contact details stay in the portal.
+
+The worker picks up due messages after commit and serializes publishing by message ID. It calls an in-process mock ERP adapter whose receipt is committed using a separate database scope. The mock integration models an independent receiver with its own receipt storage. It acknowledges a replay with the same receipt and rejects a duplicate ID carrying a different payload. Automatic retries use bounded backoff and stop after five attempts. The HR export screen displays progress and allows requeueing terminal failures. Set `ErpExport:Enabled` to false to pause dispatch while approvals continue to queue exports.
+
+Opening a notification now marks only the recipient's selected item read, then redirects to the protected application or review page. Review details show both stages' progress and notes to the assigned reviewer. Employee-facing decision notes remain visible to the request owner.
+
+Debug and Release builds completed with zero warnings and errors. All 26 tests passed on LocalDB in both configurations. The integration tests open notifications with each of the three roles, check cross-role notes, and replay an export after the mock accepts it. The replay returns the same receipt. The additive migration preserved the manual-test account hashes, leave applications, and approval records.
+
 ## Remaining phases
 
-5. Outbox processing and mock ERP/SAP integration.
 6. Dashboards and employee, leave type, entitlement, and holiday administration interfaces.
 7. Full workflow test coverage, debugging, documentation, and final verification.
 

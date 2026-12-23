@@ -57,4 +57,17 @@ internal sealed class SqlLeaveActivity(FlowDbContext database, IOptions<LeaveMai
         await database.LeaveNotifications.Where(notice => notice.Id == id && notice.RecipientUserId == userId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(notice => notice.ReadAt, notice => notice.ReadAt ?? now),
                 cancellationToken) > 0;
+
+    public async Task<NotificationTarget?> OpenNotificationAsync(Guid userId, Guid id, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var target = await database.LeaveNotifications.Where(notice => notice.RecipientUserId == userId && notice.Id == id)
+            .Select(notice => new NotificationTarget(notice.ApplicationId, notice.TaskId)).SingleOrDefaultAsync(cancellationToken);
+        if (target is not null)
+        {
+            await MarkReadAsync(userId, id, now, cancellationToken);
+        }
+
+        return target;
+    }
 }

@@ -7,6 +7,8 @@ public sealed record AuditItem(LeaveEventKind Kind, string ActorName, DateTimeOf
 public sealed record NotificationItem(Guid Id, Guid ApplicationId, Guid? TaskId, string Subject, string Body,
     DateTimeOffset CreatedAt, DateTimeOffset? ReadAt, EmailDelivery Delivery);
 
+public sealed record NotificationTarget(Guid ApplicationId, Guid? TaskId);
+
 public sealed record LeaveMessage(Guid EmployeeId, Guid ApplicationId, Guid? TaskId, string Subject, string Body,
     DateTimeOffset CreatedAt);
 
@@ -22,6 +24,7 @@ public interface ILeaveActivityQueries
     Task<IReadOnlyList<AuditItem>> GetApplicationHistoryAsync(Guid applicationId, CancellationToken cancellationToken);
     Task<IReadOnlyList<AuditItem>> GetRouteHistoryAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<NotificationItem>> GetInboxAsync(Guid userId, CancellationToken cancellationToken);
+    Task<NotificationTarget?> OpenNotificationAsync(Guid userId, Guid id, DateTimeOffset now, CancellationToken cancellationToken);
     Task<bool> MarkReadAsync(Guid userId, Guid id, DateTimeOffset now, CancellationToken cancellationToken);
 }
 

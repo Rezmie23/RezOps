@@ -52,6 +52,12 @@ public static class DependencyInjection
                 "Configure the SMTP host, port and sender. SMTP credentials require TLS.")
             .ValidateOnStart();
         services.AddHostedService<LeaveMailWorker>();
+        services.AddScoped<IErpExports, SqlErpExports>();
+        services.AddSingleton<IErpGateway, MockErpGateway>();
+        services.AddOptions<ErpWorkerOptions>().Bind(configuration.GetSection("ErpExport"))
+            .Validate(options => options.SimulateFailures is >= 0 and <= 5, "ERP simulated failures must be between 0 and 5.")
+            .ValidateOnStart();
+        services.AddHostedService<ErpOutboxWorker>();
 
         return services;
     }

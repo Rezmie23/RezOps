@@ -6,7 +6,7 @@ RezOps is an ERP-style application built as a modular monolith on ASP.NET Core 1
 
 Use a [.NET 10 SDK](https://learn.microsoft.com/dotnet/core/install/windows), Windows PowerShell, and SQL Server LocalDB. Use an integrated Windows account with permission to create the development database. The default is the existing `FlowERP` database on `(localdb)\MSSQLLocalDB`. The database name and its connection setting retain their Phase 1 names for compatibility.
 
-Run these commands from the repository root to restore dependencies and apply pending migrations. Phase 2 adds the leave tables and catalog. Phase 3 adds approval routes and tasks. Phase 4 adds activity history and notifications. Existing Identity, employee, and department records stay in the same database.
+Run these commands from the repository root to restore dependencies and apply pending migrations. Phase 2 adds the leave tables and catalog. Phase 3 adds approval routes and tasks. Phase 4 adds activity history and notifications. Phase 5 adds the ERP outbox and mock receipts. Existing Identity, employee, and department records stay in the same database.
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
@@ -60,8 +60,8 @@ HR can update **Approval routing** for any department. Changes apply to new appl
 ### Try notifications and audit history
 
 1. Submit a fresh request as Employee. Open **Notifications** for the submission receipt, and open the request for the **Submitted** audit entry.
-2. Sign in as the Manager. Their inbox should contain a review request with the same reference. Use **View review**, then approve. HR should now receive a notification.
-3. Sign in as HR and approve. The employee should see an approval notification and the request should show **Submitted**, **Manager approved**, and **HR approved**, with the actor and UTC time for each event. **Mark as read** updates the signed-in account's inbox.
+2. Sign in as the Manager. Their inbox should contain a review request with the same reference. Use **View review** to mark that item read and open the request. Add a decision note, then approve.
+3. Sign in as HR. Open the new notification and confirm the Manager's note is under **Approval progress**. Approve with an HR note. The employee and assigned reviewers can see the notes. The request's audit shows **Submitted**, **Manager approved**, and **HR approved**, with the actor and UTC time for each event.
 
 Notifications are available in the app by default. For email delivery, configure an SMTP relay under `LeaveMail`. For example, with a local SMTP capture service already listening on port 1025, set the following process variables before starting the app. The sample accounts use the reserved `.example` domain.
 
@@ -74,6 +74,12 @@ $env:LeaveMail__From = 'leave@flowerp.example'
 ```
 
 For a remote authenticated SMTP provider, use STARTTLS and supply `LeaveMail:UserName` and `LeaveMail:Password` from User Secrets or a deployment secret provider. Submit a fresh request after enabling email. Existing inbox-only entries stay in the inbox.
+
+### Try the mock ERP export
+
+1. Submit fresh leave as Employee and approve it as Manager. As HR, open **ERP exports** and verify the reference has yet to appear.
+2. Finalize the same request as HR. Open **ERP exports** and refresh after a few seconds. Find the reference with status **Delivered** and a `SAP-MOCK-` receipt. An application rejected or cancelled before final approval creates no export. Approvals completed before Phase 5 have no export history.
+3. To see a retry, set `ErpExport__SimulateFailures=1` before launching a local test instance and finalize a fresh request. The first attempt is simulated as unavailable. Refresh after a few seconds to see delivery with two attempts. HR can requeue a terminal failure using **Retry export** after the failure cause is resolved.
 
 The initial configurable entitlements are Annual 14, Medical 14, Emergency 5, and Unpaid 30 working days per calendar year. These are development defaults. Dates are inclusive. Saturdays, Sundays, and dates in the public holiday table are excluded. Requests across calendar years reserve days against each year's balance. See [DEVELOPMENT.md](DEVELOPMENT.md) for calendar and entitlement configuration.
 

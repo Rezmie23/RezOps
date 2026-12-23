@@ -22,9 +22,19 @@
             <dt class="col-sm-4">Review stage</dt><dd class="col-sm-8">@Model.Item.Stage.Label()</dd>
             <dt class="col-sm-4">Task status</dt><dd class="col-sm-8">@Model.Status</dd>
             <dt class="col-sm-4">Reason</dt><dd class="col-sm-8 text-break" style="white-space: pre-wrap">@Model.Reason</dd>
-            @if (!string.IsNullOrEmpty(Model.Note))
+        </dl>
+        <h2 class="h5">Approval progress</h2>
+        <dl class="row">
+            @foreach (var step in Model.Progress)
             {
-                <dt class="col-sm-4">Decision note</dt><dd class="col-sm-8 text-break">@Model.Note</dd>
+                <dt class="col-sm-4">@step.Stage.Label()</dt>
+                <dd class="col-sm-8">
+                    @step.Status.Label()
+                    @if (!string.IsNullOrEmpty(step.Note))
+                    {
+                        <div class="text-break" style="white-space: pre-wrap">@step.Note</div>
+                    }
+                </dd>
             }
         </dl>
         <partial name="_LeaveAudit" model='ViewData["AuditHistory"]' />
@@ -34,6 +44,7 @@
                 <div class="mb-3">
                     <label for="approval-note" class="form-label">Decision note (optional)</label>
                     <textarea name="Note" id="approval-note" rows="3" maxlength="@ApprovalTask.MaximumNoteLength" class="form-control"></textarea>
+                    <div class="form-text">The employee and assigned reviewers can see this note.</div>
                 </div>
                 <button name="Decision" value="approve" type="submit" class="btn btn-primary">Approve</button>
                 <button name="Decision" value="reject" type="submit" class="btn btn-outline-danger">Reject</button>

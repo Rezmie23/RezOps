@@ -1,6 +1,7 @@
 using EmployeeLeaveManagement.Domain.Leave;
 using EmployeeLeaveManagement.Domain.Organization;
 using EmployeeLeaveManagement.Infrastructure.Identity;
+using EmployeeLeaveManagement.Infrastructure.Leave;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,8 @@ public sealed class FlowDbContext(DbContextOptions<FlowDbContext> options)
     public DbSet<ApprovalTask> ApprovalTasks => Set<ApprovalTask>();
     public DbSet<LeaveAuditEntry> LeaveAuditEntries => Set<LeaveAuditEntry>();
     public DbSet<LeaveNotification> LeaveNotifications => Set<LeaveNotification>();
+    public DbSet<ErpOutboxMessage> ErpOutboxMessages => Set<ErpOutboxMessage>();
+    public DbSet<MockErpReceipt> MockErpReceipts => Set<MockErpReceipt>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

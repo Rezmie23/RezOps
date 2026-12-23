@@ -35,7 +35,8 @@ public sealed class SqlServerWebFixture : WebApplicationFactory<Program>, IAsync
         builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
             passwords.Select(entry => KeyValuePair.Create<string, string?>(
-                $"DevelopmentSeed:Passwords:{entry.Key}", entry.Value))));
+                $"DevelopmentSeed:Passwords:{entry.Key}", entry.Value))
+                .Append(KeyValuePair.Create<string, string?>("ErpExport:Enabled", "false"))));
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<FlowDbContext>>();

@@ -10,7 +10,8 @@ public interface IApprovalStore
         Func<ApprovalTask, CancellationToken, Task<LeaveResult>> decide, CancellationToken cancellationToken);
 }
 
-public sealed class DecideApprovalHandler(IApprovalStore approvals, ILeaveStore leave, RecordLeaveActivity activity, TimeProvider clock)
+public sealed class DecideApprovalHandler(IApprovalStore approvals, ILeaveStore leave, RecordLeaveActivity activity,
+    IErpExports exports, TimeProvider clock)
 {
     public Task<LeaveResult> HandleAsync(DecideApproval command, CancellationToken cancellationToken)
     {
@@ -65,6 +66,11 @@ public sealed class DecideApprovalHandler(IApprovalStore approvals, ILeaveStore 
             _ => LeaveEventKind.HrRejected
         };
         await activity.ApplicationAsync(actorUserId, application, kind, now, cancellationToken);
+        if (kind == LeaveEventKind.HrApproved)
+        {
+            await exports.EnqueueAsync(application, now, cancellationToken);
+        }
+
         return LeaveResult.Success(application.Id);
     }
 }
