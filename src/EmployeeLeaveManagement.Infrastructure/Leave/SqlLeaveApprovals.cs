@@ -147,8 +147,10 @@ internal sealed partial class SqlLeaveStore
         select employee;
 
     private Task<List<ApproverDto>> GetApproversAsync(string role, CancellationToken cancellationToken) =>
-        EmployeesInRole(role).OrderBy(employee => employee.FullName).ThenBy(employee => employee.Number)
-            .Select(employee => new ApproverDto(employee.Id, employee.FullName + " (" + employee.Number + ")"))
-            .ToListAsync(cancellationToken);
+        (from employee in EmployeesInRole(role)
+         join user in database.Users on employee.UserId equals user.Id
+         orderby employee.FullName, employee.Number
+         select new ApproverDto(employee.Id, employee.FullName + " (" + employee.Number + ") · " + user.UserName))
+        .ToListAsync(cancellationToken);
 
 }

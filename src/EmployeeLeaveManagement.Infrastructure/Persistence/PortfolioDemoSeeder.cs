@@ -27,7 +27,12 @@ public sealed class PortfolioDemoSeeder(FlowDbContext database, UserManager<Appl
         new("RPO-105", "Daniel Tan Wei Ming", "daniel.tan", "Account Executive", "RPO-SALES", Roles.Employee, "RPO-104"),
         new("RPO-106", "Muhammad Harith bin Omar", "harith.omar", "People Operations Manager", "RPO-PEOPLE", Roles.Manager),
         new("RPO-107", "Kavitha Nair", "kavitha.nair", "HR Business Partner", "RPO-PEOPLE", Roles.HrAdministrator, "RPO-106"),
-        new("RPO-108", "Alyssa anak Janting", "alyssa.janting", "People Operations Coordinator", "RPO-PEOPLE", Roles.Employee, "RPO-106")
+        new("RPO-108", "Alyssa anak Janting", "alyssa.janting", "People Operations Coordinator", "RPO-PEOPLE", Roles.Employee, "RPO-106"),
+        new("RPO-109", "Wong Mei Lin", "meilin.wong", "Quality Assurance Engineer", "RPO-ENG", Roles.Employee, "RPO-101"),
+        new("RPO-110", "Muhammad Izzat bin Azman", "izzat.azman", "Cloud Platform Engineer", "RPO-ENG", Roles.Employee, "RPO-101"),
+        new("RPO-111", "Nithya a/p Krishnan", "nithya.krishnan", "Customer Success Specialist", "RPO-SALES", Roles.Employee, "RPO-104"),
+        new("RPO-112", "Ahmad Hakim bin Yusof", "hakim.yusof", "Sales Operations Analyst", "RPO-SALES", Roles.Employee, "RPO-104"),
+        new("RPO-113", "Dayang Izzati binti Awang", "izzati.awang", "Payroll Analyst", "RPO-PEOPLE", Roles.Employee, "RPO-106")
     ];
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)

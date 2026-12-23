@@ -10,7 +10,7 @@
     <form asp-action="Index" method="get" class="p-3 p-md-4 border-bottom row g-3 align-items-end m-0">
         <div class="col-sm">
             <label for="search" class="form-label">Find a person</label>
-            <input id="search" name="search" class="form-control" value="@Model.Search" type="search" placeholder="Name, employee number, or title" />
+            <input id="search" name="search" class="form-control" value="@Model.Search" type="search" placeholder="Name, number, title, or sign-in email" />
         </div>
         <div class="col-sm">
             <label for="department" class="form-label">Department</label>
@@ -42,6 +42,10 @@
                         <th scope="row">
                             <a asp-action="Details" asp-route-id="@person.Id">@person.FullName</a>
                             <div class="small fw-normal text-body-secondary">@(person.JobTitle ?? person.Number)</div>
+                            @if (person.SignInEmail is not null)
+                            {
+                                <div class="small fw-normal text-body-secondary text-break">@person.SignInEmail</div>
+                            }
                         </th>
                         <td>@person.Department</td>
                         <td>@(person.WorkLocation ?? "—")</td>

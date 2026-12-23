@@ -14,6 +14,7 @@
         {
             <p class="alert alert-success" role="status">@message</p>
         }
+        <p class="text-body-secondary">Sign-in email <strong>@(Model.SignInEmail ?? "—")</strong></p>
         <p class="text-body-secondary">Reports to <strong>@(Model.Supervisor ?? "—")</strong></p>
         <form asp-action="Update" asp-route-id="@Model.Id" method="post">
             <div asp-validation-summary="All" class="text-danger" role="alert"></div>

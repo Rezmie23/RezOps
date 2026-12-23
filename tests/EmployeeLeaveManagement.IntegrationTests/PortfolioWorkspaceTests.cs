@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using EmployeeLeaveManagement.Application.Access;
 using EmployeeLeaveManagement.Application.Leave;
@@ -34,7 +35,13 @@ public sealed class PortfolioWorkspaceTests(SqlServerWebFixture fixture) : IClas
         using var hr = await SignInDemoAsync("kavitha.nair", "RPO-107");
         var directory = await hr.GetStringAsync("/people?search=Account%20Executive");
         Assert.Contains("Daniel Tan Wei Ming", directory);
+        Assert.Contains("daniel.tan@rezpeopleops.example", directory);
         Assert.DoesNotContain("Nur Aina", directory);
+        var legacy = await hr.GetStringAsync("/people?search=manager%40flowerp.example");
+        Assert.Contains("manager@flowerp.example", legacy);
+        var routing = await hr.GetStringAsync("/approval-routes");
+        Assert.Contains("manager@flowerp.example", routing);
+        Assert.Contains("jiawei.lim@rezpeopleops.example", routing);
 
         var token = await employee.GetFromJsonAsync<LeaveFormToken>("/api/leave/antiforgery");
         employee.DefaultRequestHeaders.Add(token!.HeaderName, token.RequestToken);
@@ -53,8 +60,32 @@ public sealed class PortfolioWorkspaceTests(SqlServerWebFixture fixture) : IClas
 
         await using var scope = fixture.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<FlowDbContext>();
-        Assert.Equal(11, await database.Employees.CountAsync());
+        Assert.Equal(16, await database.Employees.CountAsync());
         Assert.Equal(4, await database.ApprovalRoutes.CountAsync());
+
+        var response = await submitted.Content.ReadFromJsonAsync<JsonElement>();
+        var requestId = response.GetProperty("id").GetGuid();
+        var reference = response.GetProperty("reference").GetString()!;
+        var steps = await database.ApprovalTasks.Where(task => task.ApplicationId == requestId)
+            .ToDictionaryAsync(task => task.Stage, task => task.Id);
+        var managerUrl = $"/approvals/{steps[ApprovalStage.Manager]}";
+        using var managerApproval = await engineer.PostAsync($"{managerUrl}/decision",
+            Form(await engineer.GetStringAsync(managerUrl), new("Decision", "approve"), new("Note", "Coverage arranged")));
+        Assert.Equal(HttpStatusCode.Redirect, managerApproval.StatusCode);
+
+        var hrUrl = $"/approvals/{steps[ApprovalStage.Hr]}";
+        var hrReview = await hr.GetStringAsync(hrUrl);
+        Assert.Contains("Coverage arranged", hrReview);
+        using var hrApproval = await hr.PostAsync($"{hrUrl}/decision",
+            Form(hrReview, new("Decision", "approve"), new("Note", "Approved by People Operations")));
+        Assert.Equal(HttpStatusCode.Redirect, hrApproval.StatusCode);
+        Assert.Contains("Approved by People Operations", await employee.GetStringAsync($"/leave/{requestId}"));
+        var balance = (await employee.GetFromJsonAsync<LeaveBalanceDto[]>("/api/leave/balances?year=2056"))!
+            .Single(entry => entry.LeaveTypeId == annual.Id);
+        Assert.Equal(1, balance.UsedDays);
+        Assert.Equal(0, balance.PendingDays);
+        Assert.Contains(reference, await hr.GetStringAsync("/erp-exports"));
+        Assert.Equal(1, await database.ErpOutboxMessages.CountAsync(message => message.ApplicationId == requestId));
     }
 
     [Fact]
@@ -112,7 +143,7 @@ public sealed class PortfolioWorkspaceTests(SqlServerWebFixture fixture) : IClas
     private async Task SeedDemoAsync()
     {
         using var seeded = fixture.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
-            configuration.AddInMemoryCollection(Enumerable.Range(101, 8).Select(number =>
+            configuration.AddInMemoryCollection(Enumerable.Range(101, 13).Select(number =>
                 KeyValuePair.Create<string, string?>($"PortfolioDemo:Passwords:RPO-{number}", DemoPassword($"RPO-{number}"))))));
         await using var scope = seeded.Services.CreateAsyncScope();
         var seeder = scope.ServiceProvider.GetRequiredService<PortfolioDemoSeeder>();
