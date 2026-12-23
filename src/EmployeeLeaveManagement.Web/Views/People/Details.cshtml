@@ -1,0 +1,31 @@
+@using EmployeeLeaveManagement.Domain.Organization
+@model EmployeeLeaveManagement.Application.Employees.StaffMember
+@{
+    ViewData["Title"] = "Employee details";
+}
+<a asp-action="Index" class="d-inline-block mb-3">Back to people</a>
+<header class="page-intro">
+    <h1>@Model.FullName</h1>
+    <p>@Model.Number · @Model.Department</p>
+</header>
+<section class="card profile-panel">
+    <div class="card-body p-4">
+        @if (TempData["Success"] is string message)
+        {
+            <p class="alert alert-success" role="status">@message</p>
+        }
+        <p class="text-body-secondary">Reports to <strong>@(Model.Supervisor ?? "—")</strong></p>
+        <form asp-action="Update" asp-route-id="@Model.Id" method="post">
+            <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+            <div class="mb-3">
+                <label for="job-title" class="form-label">Job title</label>
+                <input name="JobTitle" id="job-title" class="form-control" value="@Model.JobTitle" maxlength="@Employee.JobTitleLimit" />
+            </div>
+            <div class="mb-3">
+                <label for="work-location" class="form-label">Office location</label>
+                <input name="WorkLocation" id="work-location" class="form-control" value="@Model.WorkLocation" maxlength="@Employee.WorkLocationLimit" />
+            </div>
+            <button type="submit" class="btn btn-primary">Save work details</button>
+        </form>
+    </div>
+</section>

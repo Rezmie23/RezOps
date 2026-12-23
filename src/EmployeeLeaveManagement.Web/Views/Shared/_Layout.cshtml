@@ -1,35 +1,82 @@
 @{
     const string applicationName = "RezOps";
+    var employee = User.IsInRole(Roles.Employee);
+    var manager = User.IsInRole(Roles.Manager);
+    var hr = User.IsInRole(Roles.HrAdministrator);
+    var workforce = employee || manager || hr;
+    var active = ViewContext.RouteData.Values["controller"] as string;
+    var roleLabel = hr ? "HR Administrator" : manager ? "Manager" : "Employee";
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-MY">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101e2f" />
     <title>@ViewData["Title"] · @applicationName</title>
     <link rel="stylesheet" href="~/lib/bootstrap/bootstrap.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body>
-    <header class="app-header">
-        <nav class="container d-flex align-items-center justify-content-between gap-3 py-3" aria-label="Main navigation">
-            <a asp-controller="Workspace" asp-action="Home" class="brand text-decoration-none">@applicationName</a>
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                <div class="d-flex flex-wrap justify-content-end gap-2">
-                    @if (User.IsInRole(Roles.Employee) || User.IsInRole(Roles.Manager) || User.IsInRole(Roles.HrAdministrator))
-                    {
-                        <a asp-controller="Notifications" asp-action="Index" class="btn btn-sm btn-outline-light">Notifications</a>
-                    }
+<body class="@(workforce ? "portal-body" : "auth-body")">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    @if (workforce)
+    {
+        <aside class="portal-sidebar">
+            <a asp-controller="Workspace" asp-action="Home" class="brand">
+                <span class="brand-mark" aria-hidden="true">R</span><span>@applicationName</span>
+            </a>
+            <nav class="portal-nav" aria-label="Workspace navigation">
+                <a asp-controller="Workspace" asp-action="Index" aria-current="@(active == "Workspace" ? "page" : null)">Overview</a>
+                @if (employee)
+                {
+                    <a asp-controller="Leave" asp-action="Index" aria-current="@(active == "Leave" ? "page" : null)">My leave</a>
+                }
+                @if (manager || hr)
+                {
+                    <a asp-controller="Approvals" asp-action="Index" aria-current="@(active == "Approvals" ? "page" : null)">Approval queue</a>
+                }
+                <a asp-controller="Notifications" asp-action="Index" aria-current="@(active == "Notifications" ? "page" : null)">Notifications</a>
+                @if (hr)
+                {
+                    <span class="portal-nav-heading">Administration</span>
+                    <a asp-controller="People" asp-action="Index" aria-current="@(active == "People" ? "page" : null)">People directory</a>
+                    <a asp-controller="ApprovalRoutes" asp-action="Index" aria-current="@(active == "ApprovalRoutes" ? "page" : null)">Approval routing</a>
+                    <a asp-controller="LeaveSettings" asp-action="Index" aria-current="@(active == "LeaveSettings" ? "page" : null)">Leave settings</a>
+                    <a asp-controller="ErpExports" asp-action="Index" aria-current="@(active == "ErpExports" ? "page" : null)">ERP exports</a>
+                }
+            </nav>
+        </aside>
+        <div class="portal-content">
+            <header class="portal-topbar">
+                <span>@ViewData["Title"]</span>
+                <div class="session-actions">
+                    <span class="session-role">@roleLabel</span>
                     <form asp-controller="Account" asp-action="Logout" method="post">
-                        <button type="submit" class="btn btn-sm btn-outline-light text-nowrap">Sign out</button>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap">Sign out</button>
                     </form>
                 </div>
+            </header>
+            <main class="portal-main" id="main-content">
+                @RenderBody()
+            </main>
+        </div>
+    }
+    else
+    {
+        <header class="auth-header">
+            <a asp-controller="Workspace" asp-action="Home" class="brand">
+                <span class="brand-mark" aria-hidden="true">R</span><span>@applicationName</span>
+            </a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="btn btn-outline-light btn-sm">Sign out</button>
+                </form>
             }
-        </nav>
-    </header>
-    <main class="container py-5">
-        @RenderBody()
-    </main>
+        </header>
+        <main class="auth-content" id="main-content">
+            @RenderBody()
+        </main>
+    }
 </body>
 </html>

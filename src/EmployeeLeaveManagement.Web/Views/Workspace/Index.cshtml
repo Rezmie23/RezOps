@@ -1,45 +1,150 @@
-@model EmployeeLeaveManagement.Application.Employees.EmployeeProfile
+@using EmployeeLeaveManagement.Application.Employees
+@using EmployeeLeaveManagement.Web.Features.Leave
+@model WorkspaceDashboard
 @{
-    ViewData["Title"] = "My profile";
+    ViewData["Title"] = "Overview";
+    var employee = User.IsInRole(Roles.Employee);
+    var manager = User.IsInRole(Roles.Manager);
+    var hr = User.IsInRole(Roles.HrAdministrator);
+    var profile = Model.Profile;
 }
-<section class="card profile-panel shadow-sm">
-    <div class="card-body p-4 p-sm-5">
-        <h1 class="h2 mb-4">My profile</h1>
-        <dl class="row mb-0">
-            <dt class="col-sm-4">Name</dt>
-            <dd class="col-sm-8">@Model.FullName</dd>
-            <dt class="col-sm-4">Employee number</dt>
-            <dd class="col-sm-8">@Model.Number</dd>
-            <dt class="col-sm-4">Department</dt>
-            <dd class="col-sm-8">@Model.Department</dd>
-            <dt class="col-sm-4">Access</dt>
-            <dd class="col-sm-8">
-                @if (User.IsInRole(Roles.Employee))
-                {
-                    <span class="badge text-bg-secondary">Employee</span>
-                }
-                @if (User.IsInRole(Roles.Manager))
-                {
-                    <span class="badge text-bg-secondary">Manager</span>
-                }
-                @if (User.IsInRole(Roles.HrAdministrator))
-                {
-                    <span class="badge text-bg-secondary">HR Administrator</span>
-                }
-            </dd>
-        </dl>
-        @if (User.IsInRole(Roles.Employee))
-        {
-            <a asp-controller="Leave" asp-action="Index" class="btn btn-primary mt-4">My leave</a>
-        }
-        @if (User.IsInRole(Roles.Manager) || User.IsInRole(Roles.HrAdministrator))
-        {
-            <a asp-controller="Approvals" asp-action="Index" class="btn btn-primary mt-4">Approval queue</a>
-        }
-        @if (User.IsInRole(Roles.HrAdministrator))
-        {
-            <a asp-controller="ApprovalRoutes" asp-action="Index" class="btn btn-outline-secondary mt-4">Approval routing</a>
-            <a asp-controller="ErpExports" asp-action="Index" class="btn btn-outline-secondary mt-4">ERP exports</a>
-        }
+<header class="workspace-hero">
+    <div>
+        <p class="workspace-department">@profile.Department</p>
+        <h1>Hello, @profile.FullName</h1>
+        <div class="workspace-meta">
+            <span>@profile.Number</span>
+            @if (profile.JobTitle is not null)
+            {
+                <span>@profile.JobTitle</span>
+            }
+            @if (profile.WorkLocation is not null)
+            {
+                <span>@profile.WorkLocation</span>
+            }
+            @if (employee)
+            {
+                <span class="workspace-role">Employee</span>
+            }
+            @if (manager)
+            {
+                <span class="workspace-role">Manager</span>
+            }
+            @if (hr)
+            {
+                <span class="workspace-role">HR Administrator</span>
+            }
+        </div>
     </div>
-</section>
+    @if (manager || hr)
+    {
+        <a asp-controller="Approvals" asp-action="Index" class="btn btn-accent">Open approval queue</a>
+    }
+    else
+    {
+        <a asp-controller="Leave" asp-action="New" class="btn btn-accent">Apply for leave</a>
+    }
+</header>
+
+<div class="metrics-grid" aria-label="Workspace totals">
+    @if (employee)
+    {
+        <a asp-controller="Leave" asp-action="Index" asp-route-year="@Model.Year" class="metric-card">
+            <span>Annual leave available · @Model.Year</span>
+            <strong>@(Model.AnnualAvailable?.ToString() ?? "—") <small>days</small></strong>
+        </a>
+        <a asp-controller="Leave" asp-action="Index" class="metric-card">
+            <span>Requests awaiting approval</span><strong>@Model.PendingRequests</strong>
+        </a>
+    }
+    @if (manager || hr)
+    {
+        <a asp-controller="Approvals" asp-action="Index" class="metric-card">
+            <span>Assigned for review</span><strong>@Model.ApprovalCount</strong>
+        </a>
+    }
+    @if (hr)
+    {
+        <a asp-controller="People" asp-action="Index" class="metric-card">
+            <span>People in the directory</span><strong>@Model.Headcount</strong>
+        </a>
+        <a asp-controller="ErpExports" asp-action="Index" class="metric-card">
+            <span>ERP exports pending</span><strong>@Model.ExportsPending</strong>
+            @if (Model.ExportsFailed > 0)
+            {
+                <small class="text-danger">@Model.ExportsFailed failed</small>
+            }
+        </a>
+    }
+    <a asp-controller="Notifications" asp-action="Index" class="metric-card">
+        <span>Unread notifications</span><strong>@Model.UnreadCount</strong>
+    </a>
+</div>
+
+<div class="workspace-grid">
+    @if (employee)
+    {
+        <section class="card workspace-card">
+            <div class="section-heading"><h2>Recent leave requests</h2><a asp-controller="Leave" asp-action="Index">My leave</a></div>
+            @if (Model.RecentApplications.Count == 0)
+            {
+                <p class="workspace-empty">Your submitted requests will appear here.</p>
+            }
+            else
+            {
+                <ul class="workspace-list">
+                    @foreach (var request in Model.RecentApplications)
+                    {
+                        <li>
+                            <div>
+                                <a asp-controller="Leave" asp-action="Details" asp-route-id="@request.Id">@request.LeaveType</a>
+                                <div class="small text-body-secondary">@request.StartDate.ToString("dd MMM yyyy") · @request.Days working day(s)</div>
+                            </div>
+                            <span class="workflow-status @request.Status.CssClass()">@request.Status.Label()</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    @if (manager || hr)
+    {
+        <section class="card workspace-card">
+            <div class="section-heading"><h2>Waiting for your decision</h2><a asp-controller="Approvals" asp-action="Index">View queue</a></div>
+            @if (Model.RecentApprovals.Count == 0)
+            {
+                <p class="workspace-empty">You have no assigned requests waiting for review.</p>
+            }
+            else
+            {
+                <ul class="workspace-list">
+                    @foreach (var task in Model.RecentApprovals)
+                    {
+                        <li>
+                            <div>
+                                <a asp-controller="Approvals" asp-action="Details" asp-route-id="@task.Id">@task.EmployeeName</a>
+                                <div class="small text-body-secondary">@task.LeaveType · @task.StartDate.ToString("dd MMM yyyy")</div>
+                            </div>
+                            <span class="workflow-status status-pending">@task.Stage.Label()</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    <section class="card workspace-card">
+        <div class="section-heading"><h2>My profile</h2></div>
+        <dl class="profile-facts">
+            <div><dt>Employee number</dt><dd>@profile.Number</dd></div>
+            <div><dt>Department</dt><dd>@profile.Department</dd></div>
+            @if (profile.Supervisor is not null)
+            {
+                <div><dt>Reports to</dt><dd>@profile.Supervisor</dd></div>
+            }
+            @if (profile.WorkLocation is not null)
+            {
+                <div><dt>Office</dt><dd>@profile.WorkLocation</dd></div>
+            }
+        </dl>
+    </section>
+</div>

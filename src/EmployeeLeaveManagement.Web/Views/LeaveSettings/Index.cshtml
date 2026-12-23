@@ -1,0 +1,105 @@
+@model EmployeeLeaveManagement.Application.Leave.LeaveSettings
+@{
+    ViewData["Title"] = "Leave settings";
+}
+<header class="page-intro">
+    <h1>Leave settings</h1>
+    <p>Manage leave defaults, individual entitlements, and the public holiday calendar.</p>
+</header>
+@if (TempData["Success"] is string message)
+{
+    <p class="alert alert-success" role="status">@message</p>
+}
+@if (TempData["SettingsError"] is string error)
+{
+    <p class="alert alert-danger" role="alert">@error</p>
+}
+<div class="settings-grid">
+    <section class="card">
+        <div class="card-body p-3 p-lg-4">
+            <h2 class="h5">Leave type defaults</h2>
+            <p class="small text-body-secondary">Existing annual balance rows keep their entitlements.</p>
+            @foreach (var type in Model.LeaveTypes)
+            {
+                <form asp-action="UpdateType" asp-route-id="@type.Id" method="post" class="settings-row py-3 border-top">
+                    <input type="hidden" name="year" value="@Model.Year" />
+                    <label for="days-@type.Id" class="fw-semibold">@type.Name</label>
+                    <input name="days" id="days-@type.Id" type="number" min="0" value="@type.DefaultAnnualEntitlement" class="form-control form-control-sm" required />
+                    <label class="form-check-label text-nowrap"><input type="checkbox" class="form-check-input" name="isActive" value="true" checked="@type.IsActive" /> Active</label>
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+                </form>
+            }
+        </div>
+    </section>
+    <section class="card">
+        <div class="card-body p-3 p-lg-4">
+            <h2 class="h5">Individual entitlement</h2>
+            <p class="small text-body-secondary">Set one employee's allowance for a leave type and year.</p>
+            <form asp-action="SetEntitlement" method="post">
+                <label for="employee" class="form-label">Employee</label>
+                <select id="employee" name="employeeId" class="form-select mb-3" required>
+                    <option value="">Select an employee</option>
+                    @foreach (var employee in Model.Employees)
+                    {
+                        <option value="@employee.Id">@employee.Label</option>
+                    }
+                </select>
+                <label for="leave-type" class="form-label">Leave type</label>
+                <select id="leave-type" name="typeId" class="form-select mb-3" required>
+                    @foreach (var type in Model.LeaveTypes)
+                    {
+                        <option value="@type.Id">@type.Name</option>
+                    }
+                </select>
+                <div class="row g-3 mb-3">
+                    <div class="col">
+                        <label for="entitlement-year" class="form-label">Year</label>
+                        <input id="entitlement-year" name="year" type="number" min="1" max="9999" value="@Model.Year" class="form-control" required />
+                    </div>
+                    <div class="col">
+                        <label for="entitlement-days" class="form-label">Working days</label>
+                        <input id="entitlement-days" name="days" type="number" min="0" class="form-control" required />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Save entitlement</button>
+            </form>
+        </div>
+    </section>
+    <section class="card">
+        <div class="card-body p-3 p-lg-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <h2 class="h5 mb-0">Public holidays</h2>
+                <form asp-action="Index" method="get" class="d-flex gap-2 align-items-center">
+                    <label for="calendar-year" class="form-label mb-0">Year</label>
+                    <input id="calendar-year" name="year" type="number" min="1" max="9999" value="@Model.Year" class="form-control form-control-sm calendar-year" required />
+                    <button type="submit" class="btn btn-outline-primary btn-sm">View</button>
+                </form>
+            </div>
+            <form asp-action="AddHoliday" method="post" class="row g-2 align-items-end mb-3">
+                <div class="col-sm">
+                    <label for="holiday-date" class="form-label">Date</label>
+                    <input id="holiday-date" name="date" type="date" class="form-control" required />
+                </div>
+                <div class="col-sm">
+                    <label for="holiday-name" class="form-label">Name</label>
+                    <input id="holiday-name" name="name" class="form-control" maxlength="120" required />
+                </div>
+                <div class="col-sm-auto"><button type="submit" class="btn btn-primary">Add holiday</button></div>
+            </form>
+            @if (Model.Holidays.Count == 0)
+            {
+                <p class="text-body-secondary mb-0">No holidays configured for @Model.Year.</p>
+            }
+            @foreach (var holiday in Model.Holidays)
+            {
+                <div class="d-flex align-items-center gap-3 justify-content-between border-top py-2">
+                    <span>@holiday.Name <span class="text-body-secondary">· @holiday.Date.ToString("dd MMM yyyy")</span></span>
+                    <form asp-action="RemoveHoliday" method="post">
+                        <input name="date" type="hidden" value="@holiday.Date.ToString("yyyy-MM-dd")" />
+                        <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="Remove @holiday.Name">Remove</button>
+                    </form>
+                </div>
+            }
+        </div>
+    </section>
+</div>

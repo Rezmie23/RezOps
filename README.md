@@ -1,6 +1,6 @@
 # RezOps
 
-RezOps is an ERP-style application built as a modular monolith on ASP.NET Core 10. Employees can check leave availability, submit and cancel pending applications, and review application history through Razor MVC or the REST API. Managers and HR Administrators review assigned requests through their approval queues. The solution is `RezOps.slnx`.
+RezOps is an ERP-style employee leave and approval application built as a modular monolith on ASP.NET Core 10. Employees manage leave, Managers and HR review assigned requests, and HR administers the people directory, routing, and leave policy. The solution is `RezOps.slnx`.
 
 ## Run locally
 
@@ -109,3 +109,42 @@ dotnet test RezOps.slnx --no-build
 ```
 
 The xUnit suite uses a uniquely named LocalDB database, applies the migration, seeds accounts with temporary passwords, and drops the test database during cleanup. See [DEVELOPMENT.md](DEVELOPMENT.md) for architecture, verification details, and phase status.
+
+## RezOps portfolio demo
+
+The demo represents a fictional Malaysian company with offices in Kuala Lumpur and Penang. It adds its own Identity accounts, employees, and approval routes alongside any existing development data. Use **People directory** as HR to browse or filter the organization.
+
+| Employee | Login name before `@rezpeopleops.example` | Department and job | Workspace access |
+| --- | --- | --- | --- |
+| RPO-101 | `jiawei.lim` | Engineering Manager, Kuala Lumpur | Manager |
+| RPO-102 | `aina.rahman` | Software Engineer, Kuala Lumpur | Employee |
+| RPO-103 | `ravi.subramaniam` | Site Reliability Engineer, Kuala Lumpur | Employee |
+| RPO-104 | `farah.ismail` | Regional Sales Manager, Penang | Manager |
+| RPO-105 | `daniel.tan` | Account Executive, Penang | Employee |
+| RPO-106 | `harith.omar` | People Operations Manager, Kuala Lumpur | Manager |
+| RPO-107 | `kavitha.nair` | HR Business Partner, Kuala Lumpur | HR Administrator |
+| RPO-108 | `alyssa.janting` | People Operations Coordinator, Kuala Lumpur | Employee |
+
+To provision this dataset for your own development database, run the following from the repository root while the web app is stopped. Use the database you want to keep using. The script applies migrations, adds missing demo accounts, and stores generated passwords in a Windows-encrypted file under the ignored `.local/portfolio/` folder.
+
+```powershell
+.\scripts\Initialize-RezDemo.ps1 -Database FlowERP
+.\scripts\Start-RezOps.ps1 -Database FlowERP
+```
+
+For the existing manual-test database, use `-Database EmployeeLeaveManagement_Manual_9ee97819` for both scripts. The original three accounts still use their original credential file.
+
+To sign in as demo employee RPO-102, run the following and paste the clipboard value into the browser's password field. Replace `FlowERP` in the filename with the database you initialized.
+
+```powershell
+$demo = Import-Clixml -LiteralPath '.\.local\portfolio\FlowERP.clixml'
+$demo['RPO-102'].GetNetworkCredential().Password | Set-Clipboard
+```
+
+Open [RezOps on port 5281](http://127.0.0.1:5281). While your app is running, reopening the URL is enough. If the browser cannot connect after a restart, run `Start-RezOps.ps1` again for your database. An existing SQL Server connection can be selected with `-Server` and a different web port with `-Port`. To stop a foreground app before rebuilding, use **Ctrl+C** in its PowerShell window. If the port is occupied by an unfamiliar process, inspect its PID before stopping anything.
+
+### Demo walkthrough
+
+1. Sign in as Nur Aina and submit a one-day request. The Engineering Manager Lim Jia Wei should see it, while Sales Manager Siti Farah's queue should exclude it.
+2. Approve as Lim Jia Wei. The shared HR reviewer Kavitha Nair should now see the request. Final approval consumes the day and produces a receipt under **ERP exports**.
+3. As Kavitha, filter **People directory** by Sales. Open an employee to view or edit work details. Use **Leave settings** to add an organization-wide holiday or give an employee a yearly entitlement. An allowance below days already used and reserved is rejected.

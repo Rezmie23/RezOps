@@ -450,13 +450,24 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("nvarchar(160)");
 
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<Guid?>("ReportsToId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WorkLocation")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
 
                     b.HasKey("Id");
 
@@ -464,6 +475,8 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("ReportsToId");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -832,6 +845,11 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EmployeeLeaveManagement.Domain.Organization.Employee", "ReportsTo")
+                        .WithMany()
+                        .HasForeignKey("ReportsToId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EmployeeLeaveManagement.Infrastructure.Identity.ApplicationUser", null)
                         .WithOne()
                         .HasForeignKey("EmployeeLeaveManagement.Domain.Organization.Employee", "UserId")
@@ -839,6 +857,8 @@ namespace EmployeeLeaveManagement.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Department");
+
+                    b.Navigation("ReportsTo");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

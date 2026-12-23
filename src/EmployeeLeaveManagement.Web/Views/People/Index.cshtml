@@ -1,0 +1,55 @@
+@model EmployeeLeaveManagement.Application.Employees.PeopleDirectory
+@{
+    ViewData["Title"] = "People directory";
+}
+<header class="page-intro">
+    <h1>People directory</h1>
+    <p>Browse departments, job titles, and reporting lines.</p>
+</header>
+<section class="card directory-card">
+    <form asp-action="Index" method="get" class="p-3 p-md-4 border-bottom row g-3 align-items-end m-0">
+        <div class="col-sm">
+            <label for="search" class="form-label">Find a person</label>
+            <input id="search" name="search" class="form-control" value="@Model.Search" type="search" placeholder="Name, employee number, or title" />
+        </div>
+        <div class="col-sm">
+            <label for="department" class="form-label">Department</label>
+            <select id="department" name="department" class="form-select">
+                <option value="">All departments</option>
+                @foreach (var department in Model.Departments)
+                {
+                    <option value="@department.Id" selected="@(department.Id == Model.DepartmentId)">@department.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-auto">
+            <button type="submit" class="btn btn-primary">Filter people</button>
+        </div>
+    </form>
+    @if (Model.Staff.Count == 0)
+    {
+        <p class="p-4 mb-0 text-body-secondary">No people match these filters.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th scope="col">Name</th><th scope="col">Department</th><th scope="col">Office</th><th scope="col">Reports to</th></tr></thead>
+                <tbody>
+                @foreach (var person in Model.Staff)
+                {
+                    <tr>
+                        <th scope="row">
+                            <a asp-action="Details" asp-route-id="@person.Id">@person.FullName</a>
+                            <div class="small fw-normal text-body-secondary">@(person.JobTitle ?? person.Number)</div>
+                        </th>
+                        <td>@person.Department</td>
+                        <td>@(person.WorkLocation ?? "—")</td>
+                        <td>@(person.Supervisor ?? "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

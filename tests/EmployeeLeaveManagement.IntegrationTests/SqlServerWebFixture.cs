@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -17,7 +18,14 @@ namespace EmployeeLeaveManagement.IntegrationTests;
 
 public sealed class SqlServerWebFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly string connection = $@"Server=(localdb)\MSSQLLocalDB;Database=EmployeeLeaveManagement_Test_{Guid.NewGuid():N};Integrated Security=True;Encrypt=True;TrustServerCertificate=True";
+    private readonly string connection = new SqlConnectionStringBuilder
+    {
+        DataSource = Environment.GetEnvironmentVariable("LEAVE_TEST_SQL_SERVER") ?? @"(localdb)\MSSQLLocalDB",
+        InitialCatalog = $"EmployeeLeaveManagement_Test_{Guid.NewGuid():N}",
+        IntegratedSecurity = true,
+        Encrypt = true,
+        TrustServerCertificate = true
+    }.ConnectionString;
 
     private readonly Dictionary<string, string> passwords = new()
     {

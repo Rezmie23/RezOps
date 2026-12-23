@@ -129,13 +129,20 @@ Opening a notification now marks only the recipient's selected item read, then r
 
 Debug and Release builds completed with zero warnings and errors. All 26 tests passed on LocalDB in both configurations. The integration tests open notifications with each of the three roles, check cross-role notes, and replay an export after the mock accepts it. The replay returns the same receipt. The additive migration preserved the manual-test account hashes, leave applications, and approval records.
 
+## Phase 6 · RezOps
+
+RezOps is the display brand. The solution and repository names continue to identify the same project. The responsive portal gives Employees their balances and recent requests, Managers their assigned work, and HR approval, headcount, and ERP summaries. User- and role-based authorization still governs every feature route.
+
+Employee profile columns store an optional job title, work location, and reporting line. The Development records keep their original IDs, role assignments, and history. The fictional Malaysian demo is provisioned explicitly and idempotently through `--seed-portfolio-demo`. Engineering, Sales, and People Operations each have a named Manager, plus a shared HR Administrator. The scripts configure each database independently with Windows-encrypted demo credentials.
+
+HR can browse and filter the directory, edit work details, adjust leave type defaults, set individual annual entitlements, and maintain the public holiday calendar. Individual changes use the same employee transaction lock as request submission and approval. New defaults apply to future balance snapshots. Existing requests retain their recorded working days after calendar edits.
+
+Migration `20261223040346_AddPortfolioProfiles` adds the three nullable profile fields and reporting relationship. Debug and Release builds both completed with zero warnings and errors. All 28 tests passed in both configurations on local SQL Server Express. The test fixture defaults to LocalDB and accepts an optional `LEAVE_TEST_SQL_SERVER` instance for disposable test databases. Chrome verified the redesigned sign-in and dashboard at desktop width and the dashboard at 390 px without horizontal page overflow.
+
+The manual LocalDB instance failed to start during Phase 6 verification. Its original database files stayed in place, and the Phase 6 migration was exercised on the separate SQL Express preview and integration test databases. The preview accepts the three established development passwords and has its own demo dataset and history.
+
 ## Remaining phases
 
-6. Dashboards and employee, leave type, entitlement, and holiday administration interfaces.
 7. Full workflow test coverage, debugging, documentation, and final verification.
 
 Phase 2 exposes the REST API and a development OpenAPI document. Each subsequent phase awaits an explicit instruction.
-
-### Portfolio demo direction
-
-For Phase 6, use **RezOps** as a candidate display brand. Build the demo around a fictional Malaysian organization with Engineering, Sales, and People Operations. Give sample employees fictional Malaysian names, job titles, reporting lines, and office locations. Keep the working manual-test accounts and their history available alongside the demo data. A useful routing demonstration is an Engineering request appearing only for its assigned Manager, followed by a handoff to shared HR. Prioritize a consistent visual hierarchy, readable status colors, and dashboards that surface the next action for each role.

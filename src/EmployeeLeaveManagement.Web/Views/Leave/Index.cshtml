@@ -55,7 +55,7 @@
                             <th scope="row"><a asp-action="Details" asp-route-id="@application.Id">@application.Reference</a></th>
                             <td>@application.LeaveType</td>
                             <td>@application.StartDate.ToString("dd MMM yyyy") &ndash; @application.EndDate.ToString("dd MMM yyyy")</td>
-                            <td>@application.Days</td><td>@application.Status.Label()</td>
+                            <td>@application.Days</td><td><span class="workflow-status @application.Status.CssClass()">@application.Status.Label()</span></td>
                         </tr>
                     }
                     </tbody>

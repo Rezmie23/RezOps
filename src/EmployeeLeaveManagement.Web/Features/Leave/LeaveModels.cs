@@ -36,6 +36,14 @@ internal static class LeavePresentation
     public static string Label(this LeaveStatus status) =>
         status == LeaveStatus.PendingApproval ? "Pending Approval" : status.ToString();
 
+    public static string CssClass(this LeaveStatus status) => status switch
+    {
+        LeaveStatus.Approved => "status-approved",
+        LeaveStatus.Rejected => "status-rejected",
+        LeaveStatus.Cancelled => "status-neutral",
+        _ => "status-pending"
+    };
+
     public static string Label(this ApprovalStage stage) =>
         stage == ApprovalStage.Manager ? "Manager review" : "HR review";
 

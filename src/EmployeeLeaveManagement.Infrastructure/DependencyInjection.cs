@@ -33,14 +33,18 @@ public static class DependencyInjection
             options.AccessDeniedPath = "/account/denied";
         });
         services.AddScoped<IGetMyProfileHandler, GetMyProfileHandler>();
+        services.AddScoped<IWorkspaceQueries, SqlWorkspaceQueries>();
+        services.AddScoped<IPeopleDirectory, SqlPeopleDirectory>();
         services.AddScoped<IAccountSession, AccountSession>();
         services.AddScoped<DevelopmentSeeder>();
+        services.AddScoped<PortfolioDemoSeeder>();
         services.AddScoped<SqlLeaveStore>();
         services.AddScoped<ILeaveStore>(provider => provider.GetRequiredService<SqlLeaveStore>());
         services.AddScoped<ILeaveQueries>(provider => provider.GetRequiredService<SqlLeaveStore>());
         services.AddScoped<IApprovalStore>(provider => provider.GetRequiredService<SqlLeaveStore>());
         services.AddScoped<IApprovalQueries>(provider => provider.GetRequiredService<SqlLeaveStore>());
         services.AddScoped<IApprovalRoutes>(provider => provider.GetRequiredService<SqlLeaveStore>());
+        services.AddScoped<ILeaveAdministration>(provider => provider.GetRequiredService<SqlLeaveStore>());
         services.AddScoped<SqlLeaveActivity>();
         services.AddScoped<ILeaveActivityStore>(provider => provider.GetRequiredService<SqlLeaveActivity>());
         services.AddScoped<ILeaveActivityQueries>(provider => provider.GetRequiredService<SqlLeaveActivity>());

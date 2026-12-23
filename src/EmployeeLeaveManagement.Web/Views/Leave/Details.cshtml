@@ -14,7 +14,7 @@
             <p class="alert alert-danger" role="alert">@error</p>
         }
         <dl class="row">
-            <dt class="col-sm-4">Status</dt><dd class="col-sm-8">@Model.Status.Label()</dd>
+            <dt class="col-sm-4">Status</dt><dd class="col-sm-8"><span class="workflow-status @Model.Status.CssClass()">@Model.Status.Label()</span></dd>
             <dt class="col-sm-4">Leave type</dt><dd class="col-sm-8">@Model.LeaveType</dd>
             <dt class="col-sm-4">Dates</dt><dd class="col-sm-8">@Model.StartDate.ToString("dd MMM yyyy") &ndash; @Model.EndDate.ToString("dd MMM yyyy")</dd>
             <dt class="col-sm-4">Working days</dt><dd class="col-sm-8">@Model.Days</dd>

@@ -9,4 +9,11 @@ public sealed class LeaveType
     public string Name { get; private set; } = null!;
     public bool IsActive { get; private set; }
     public int DefaultAnnualEntitlement { get; private set; }
+
+    public void Configure(int days, bool isActive)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(days);
+        DefaultAnnualEntitlement = days;
+        IsActive = isActive;
+    }
 }

@@ -7,10 +7,12 @@ using EmployeeLeaveManagement.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 
 const string seedCommand = "--seed-development";
+const string demoCommand = "--seed-portfolio-demo";
 var seedDevelopment = args.Contains(seedCommand, StringComparer.Ordinal);
-var builder = WebApplication.CreateBuilder(args.Where(argument => argument != seedCommand).ToArray());
+var seedDemo = args.Contains(demoCommand, StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(argument => argument != seedCommand && argument != demoCommand).ToArray());
 
-if (seedDevelopment && !builder.Environment.IsDevelopment())
+if ((seedDevelopment || seedDemo) && !builder.Environment.IsDevelopment())
 {
     throw new InvalidOperationException("Development accounts can only be seeded in the Development environment.");
 }
@@ -37,11 +39,21 @@ builder.Services.AddAuthorizationBuilder()
 
 var app = builder.Build();
 
-if (seedDevelopment)
+if (seedDevelopment || seedDemo)
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync();
-    Console.WriteLine("Development accounts and employee profiles are ready.");
+    if (seedDevelopment)
+    {
+        await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync();
+        Console.WriteLine("Development accounts and employee profiles are ready.");
+    }
+
+    if (seedDemo)
+    {
+        await scope.ServiceProvider.GetRequiredService<PortfolioDemoSeeder>().SeedAsync();
+        Console.WriteLine("RezOps demo departments and accounts are ready.");
+    }
+
     return;
 }
 
